@@ -84,3 +84,19 @@ def foreground(tk_window) -> None:
     hwnd = root_hwnd(tk_window)
     if hwnd:
         user32.SetForegroundWindow(hwnd)
+
+
+def window_pid(hwnd: int) -> int:
+    """Process id that owns one top-level window (0 when unavailable)."""
+
+    try:
+        user32.GetWindowThreadProcessId.argtypes = (
+            wt.HWND,
+            ctypes.POINTER(wt.DWORD),
+        )
+        user32.GetWindowThreadProcessId.restype = wt.DWORD
+        pid = wt.DWORD()
+        user32.GetWindowThreadProcessId(wt.HWND(int(hwnd)), ctypes.byref(pid))
+        return int(pid.value)
+    except Exception:
+        return 0

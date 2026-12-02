@@ -7,6 +7,8 @@ this small Toplevel.
 
 from __future__ import annotations
 
+import os
+import time
 import tkinter as tk
 from typing import TYPE_CHECKING, Optional
 
@@ -30,13 +32,14 @@ class TrayPanel(tk.Toplevel):
         self.configure(bg=theme.BORDER)
         self.attributes("-topmost", True)
         self._hiding = False
-        self._interacted = False
+        self._watch_job = None
+        self._ignore_until = 0.0
+        self._got_focus = False
         self._source_pills: dict[str, Pill] = {}
         self._lamps: dict[str, tuple[tk.Label, tk.Label]] = {}
         self._build()
         self.bind("<Escape>", lambda _e: self.hide())
-        self.bind("<Button-1>", self._mark_interacted)
-        self.bind("<FocusOut>", self._on_focus_out)
+        self.bind("<FocusIn>", self._on_focus_in)
 
     # -- construction ---------------------------------------------------
     def _build(self) -> None:
@@ -201,7 +204,8 @@ class TrayPanel(tk.Toplevel):
             return False
 
     def show_near_tray(self, anchor=None) -> None:
-        self._interacted = False
+        self._ignore_until = time.monotonic() + 0.5
+        self._got_focus = False
         self._rebuild_sources()
         self.render(self.shell.snapshot, self.shell.message_text())
         self.deiconify()
@@ -229,28 +233,54 @@ class TrayPanel(tk.Toplevel):
         except tk.TclError:
             pass
         win32.topmost(self, True)
+        self._schedule_watch()
+
+    def _on_focus_in(self, _event=None) -> None:
+        self._got_focus = True
+
+    def suppress_watch(self, seconds: float = 1.0) -> None:
+        """Ignore transient foreground changes caused by the tray click itself."""
+        self._ignore_until = max(self._ignore_until, time.monotonic() + max(0.0, seconds))
+
+    def _schedule_watch(self) -> None:
+        self._cancel_watch()
+        self._watch_job = self.after(250, self._watch_foreground)
+
+    def _cancel_watch(self) -> None:
+        job, self._watch_job = self._watch_job, None
+        if job is not None:
+            try:
+                self.after_cancel(job)
+            except tk.TclError:
+                pass
+
+    def _watch_foreground(self) -> None:
+        self._watch_job = None
+        if not self.is_visible() or not self._got_focus:
+            return
+        if time.monotonic() < self._ignore_until:
+            self._watch_job = self.after(250, self._watch_foreground)
+            return
+        foreground = int(win32.user32.GetForegroundWindow() or 0)
+        if foreground:
+            panel_hwnd = win32.root_hwnd(self)
+            main = self.shell.window
+            main_hwnd = win32.root_hwnd(main) if main is not None else 0
+            if foreground == main_hwnd:
+                self.hide()
+                return
+            if foreground != panel_hwnd:
+                if win32.window_pid(foreground) != os.getpid():
+                    self.hide()
+                    return
+        self._watch_job = self.after(250, self._watch_foreground)
 
     def hide(self) -> None:
         if self._hiding:
             return
         self._hiding = True
+        self._cancel_watch()
         try:
             self.withdraw()
         finally:
             self._hiding = False
-
-    def _mark_interacted(self, _event=None) -> None:
-        self._interacted = True
-
-    def _on_focus_out(self, _event=None) -> None:
-        self.after(140, self._hide_if_unfocused)
-
-    def _hide_if_unfocused(self) -> None:
-        if not self._interacted or not self.is_visible():
-            return
-        try:
-            focused = self.focus_get()
-        except (tk.TclError, KeyError):
-            focused = None
-        if focused is None or not str(focused).startswith(str(self)):
-            self.hide()

@@ -194,6 +194,8 @@ class Shell:
     # -- 托盘小窗 -------------------------------------------------------
     def _queue_panel(self, x: int = 0, y: int = 0) -> None:
         self._panel_anchor = (int(x), int(y))
+        if self._panel is not None:
+            self._panel.suppress_watch(1.2)
         self._pending_panel.set()
 
     def show_tray_panel(self) -> None:
