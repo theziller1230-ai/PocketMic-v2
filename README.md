@@ -1,11 +1,13 @@
-# PocketMic V2
+# PocketMic V2.1
 
 把一只 **谷歌 Chromecast 蓝牙语音遥控器** 变成 Windows 语音输入外设：
 按住遥控器语音键说话，松开后文字经豆包输入法上屏；其余按键映射为快捷键、方向键或鼠标滚轮。
 
-当前版本：**1.0.110**，仅支持 Windows 10/11 x64。
+当前版本：**2.1.0**，仅支持 Windows 10/11 x64。
 
-- 界面：纯 tkinter，740×604，左侧导航 + 状态卡 + 窗口级底栏；托盘常驻。
+- **托盘小窗（V2.1 新增）**：左键点托盘图标弹出约 300px 宽的紧凑长条：
+  电量、2×2 四灯、语音来源切换；点空白/再点托盘即收起。日常不打开主窗口也够用。
+- **主窗口**：纯 tkinter，740×604，左侧导航 + 状态卡 + 按键映射；按需创建，不打开就不构造。
 - 架构：桌面进程内运行桥接（in-process bridge），另派生 `--chromecast-worker` 子进程做 BLE/ETW/Frida 接收。
 - 数据目录沿用旧名 `%LOCALAPPDATA%\RemoteMic\RC003\`，以保留升级前的配置和日志；这是兼容路径，不代表仍支持小米 RC003。
 
@@ -18,7 +20,7 @@ flowchart LR
     B -->|ATVV PCM 解码| C[CABLE Input]
     C --> D[豆包输入法<br/>CABLE Output]
     B -->|按键映射| K[SendInput / 鼠标]
-    B -->|运行状态| U[tkinter 主窗口 / 托盘]
+    B -->|运行状态| U[托盘小窗 / 主窗口]
 ```
 
 1. 遥控器按键和语音包由独立接收进程捕获并校验，通过本地命名管道交给主进程。
@@ -50,15 +52,22 @@ Release 里的 zip **已经包含可执行文件和全部运行库，不需要 P
 - 关窗口 = 隐藏到托盘；托盘右键「退出程序」才真正退出。
 - zip 根目录有 `使用说明.txt`，就是上面这些步骤的精简版。
 
-### 3. 语音设置
+### 3. 托盘小窗（V2.1）
+
+- **左键单击托盘羽毛**：弹出约 300px 宽的紧凑小窗，显示电量、2×2 四灯和语音来源。
+- **右键托盘**：菜单里「打开主窗口」进入完整设置；「退出」退出程序。
+- 小窗里点语音来源即可切换；点小窗空白处或再点一次托盘会收起。
+- 小窗宽度按内容自适应，最大 340px；不打开主窗口时，主窗口对象不会构造。
+
+### 4. 语音设置
 
 - 主窗口「语音设置」里选择输出端点：必须是 WASAPI 的
   `CABLE Input (VB-Audio Virtual Cable)`。MME 同名项是 31 字符截断版，可能导致识别为空。
-- 语音来源可在「内置麦克风 ↔ 遥控器」之间切换。切换会重启豆包输入法并重新挂载钩子，
-  约 1 秒内桥接会丢弃按键，等提示「可以说话了」再按。
+- 语音来源：`遥控器` / `内置麦克风` / `外接麦克风`（检测到额外麦克风时出现）。
+  切换会重启豆包输入法并重新挂载钩子，约 1 秒内桥接会丢弃按键，等提示「可以说话了」再按。
 - 录音时限可选；语音键固定为按住型（hold-to-talk）。
 
-### 4. 豆包输入法版本适配
+### 5. 豆包输入法版本适配
 
 程序支持的是**豆包输入法（Doubao IME）**，不是任意“豆包”网页/客户端。语音注入依赖
 `ImeService.exe` 的具体构建，当前内置按 SHA-256 适配以下版本：
@@ -108,7 +117,7 @@ powershell -NoProfile -Command "Start-Process -FilePath '.\dist\PocketMic\Pocket
 PocketMic-v2/
 ├─ src/launcher.py         打包入口（参数透传 / 重复启动叫起已有窗口）
 ├─ src/pm/                 桥接、BLE、HID、语音、配置
-│  ├─ ui/                  tkinter 外壳：app/window/state/theme/widgets/win32/voice_source
+│  ├─ ui/                  tkinter 外壳：app/window/tray_panel/state/theme/widgets/win32/voice_source
 │  └─ frida_assets/        Frida Gadget（构建必需，spec 校验 SHA-256）
 ├─ build/PocketMic.spec    PyInstaller 配置（不含 Qt）
 ├─ device-profiles/        Chromecast 设备档案

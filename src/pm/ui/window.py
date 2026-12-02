@@ -281,11 +281,14 @@ class MainWindow(tk.Toplevel):
         source_row = tk.Frame(voice_head, bg=theme.CARD)
         source_row.pack(side="right")
         self.source_pills: list[Pill] = []
-        for name in ("内置麦克风", "遥控器"):
+        available = set(self.shell.available_voice_sources())
+        for name in ("遥控器", "内置麦克风", "外接麦克风"):
+            if name not in available:
+                continue
             pill = Pill(source_row, name, bg=theme.CARD, fg=theme.TEXT,
                         border=theme.BORDER, font=theme.FONT_SMALL, padx=12, pady=3,
                         command=lambda n=name: self.shell.switch_voice_source(n))
-            pill.pack(side="right", padx=(6, 0))
+            pill.pack(side="left", padx=(0, 6))
             self.source_pills.append(pill)
 
         ep_row = tk.Frame(voice.inner, bg=theme.CARD)

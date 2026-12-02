@@ -120,6 +120,7 @@ class BridgeTray:
         self,
         *,
         on_open_settings: Callable[[], None],
+        on_primary_click: Callable[[int, int], None] | None = None,
         on_exit_requested: Callable[[], None],
         status_handler: Callable[[str], None] | None = None,
         tooltip: str = (
@@ -129,6 +130,7 @@ class BridgeTray:
         icon_path: str | None = None,
     ) -> None:
         self._on_open_settings = on_open_settings
+        self._on_primary_click = on_primary_click
         self._on_exit_requested = on_exit_requested
         self._status_handler = status_handler or (lambda _message: None)
         self._tooltip = tooltip[:127]
@@ -338,7 +340,7 @@ class BridgeTray:
                 else:
                     event_code = 0
                 if event_code in {WM_LBUTTONDBLCLK, WM_LBUTTONUP}:
-                    self._invoke_open_settings()
+                    self._invoke_primary(user32)
                     return 0
                 if event_code in {WM_RBUTTONUP, WM_CONTEXTMENU}:
                     self._show_menu(user32, hwnd)
@@ -556,3 +558,14 @@ class BridgeTray:
             self._on_open_settings()
         except Exception as exc:  # noqa: BLE001 - tray remains usable
             self._report(f"open settings failed: {type(exc).__name__}")
+
+    def _invoke_primary(self, user32) -> None:
+        if self._on_primary_click is None:
+            self._invoke_open_settings()
+            return
+        point = wintypes.POINT()
+        user32.GetCursorPos(ctypes.byref(point))
+        try:
+            self._on_primary_click(int(point.x), int(point.y))
+        except Exception as exc:  # noqa: BLE001 - tray remains usable
+            self._report(f"open panel failed: {type(exc).__name__}")

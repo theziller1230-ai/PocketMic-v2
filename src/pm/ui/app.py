@@ -65,21 +65,22 @@ class Shell:
         self._endpoints_loaded = False
         self._endpoints_loading = False
         self._tray = None
+        self._panel = None
+        self._panel_anchor = (0, 0)
         self._pending_open = threading.Event()
+        self._pending_panel = threading.Event()
         self._pending_quit = threading.Event()
 
-        from .window import MainWindow
-
-        self.window = MainWindow(self)
+        self.window = None
         try:
             icon = self._tray_icon_path()
             if icon:
                 self.root.iconbitmap(default=icon)
-                self.window.iconbitmap(icon)
         except Exception:  # noqa: BLE001 - 图标失败不影响启动
             pass
         self._start_tray()
         self.root.protocol("WM_DELETE_WINDOW", self.hide_window)
+        self.root.report_callback_exception = self._report_tk_exception
         self.root.after(0, self._tick)
         if start_bridge:
             self._start_service()
@@ -126,6 +127,7 @@ class Shell:
 
         self._tray = bridge_tray_windows.BridgeTray(
             on_open_settings=self._pending_open.set,
+            on_primary_click=self._queue_panel,
             on_exit_requested=self._pending_quit.set,
             status_handler=lambda message: self._log_tray_event(f"tray: {message}"),
             tooltip=TRAY_TOOLTIP,
@@ -150,15 +152,68 @@ class Shell:
         except Exception:  # noqa: BLE001
             pass
 
+    def _report_tk_exception(self, exc_type, value, tb) -> None:
+        try:
+            import logging
+            import traceback
+
+            logging.getLogger("pm").error(
+                "Tk callback failed: %s: %s\n%s",
+                getattr(exc_type, "__name__", str(exc_type)),
+                value,
+                "".join(traceback.format_tb(tb)),
+            )
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _ensure_main_window(self):
+        if self.window is None:
+            from .window import MainWindow
+
+            self.window = MainWindow(self)
+            try:
+                icon = self._tray_icon_path()
+                if icon:
+                    self.window.iconbitmap(icon)
+            except Exception:  # noqa: BLE001
+                pass
+        return self.window
+
     def show_window(self) -> None:
         try:
-            self.window.show()
-            self._log_tray_event(f"show_window -> visible={self.window.winfo_viewable()}")
+            window = self._ensure_main_window()
+            window.show()
+            self._log_tray_event(f"show_window -> visible={window.winfo_viewable()}")
         except Exception as exc:  # noqa: BLE001
             self._log_tray_event(f"show_window failed: {type(exc).__name__}: {exc}")
 
     def hide_window(self) -> None:
-        self.window.hide()
+        if self.window is not None:
+            self.window.hide()
+
+    # -- 托盘小窗 -------------------------------------------------------
+    def _queue_panel(self, x: int = 0, y: int = 0) -> None:
+        self._panel_anchor = (int(x), int(y))
+        self._pending_panel.set()
+
+    def show_tray_panel(self) -> None:
+        self._log_tray_event("panel show requested")
+        if self._panel is None:
+            from .tray_panel import TrayPanel
+
+            self._panel = TrayPanel(self)
+        self._panel.show_near_tray(self._panel_anchor)
+        self._log_tray_event("panel shown")
+
+    def hide_tray_panel(self) -> None:
+        if self._panel is not None:
+            self._panel.hide()
+
+    def toggle_tray_panel(self) -> None:
+        if self._panel is not None and self._panel.is_visible():
+            self.hide_tray_panel()
+        else:
+            self.show_tray_panel()
 
     # -- 服务 -----------------------------------------------------------
     def _start_service(self) -> None:
@@ -211,6 +266,9 @@ class Shell:
         if self._pending_open.is_set():
             self._pending_open.clear()
             self.show_window()
+        if self._pending_panel.is_set():
+            self._pending_panel.clear()
+            self.toggle_tray_panel()
         self._consume_show_request()
         self._refresh()
         try:
@@ -230,7 +288,10 @@ class Shell:
             self.set_message(f"读取状态失败：{type(exc).__name__}", 5.0)
             return
         self._notify_switch_ready()
-        self.window.render(self.snapshot, self.message_text())
+        if self.window is not None:
+            self.window.render(self.snapshot, self.message_text())
+        if self._panel is not None and self._panel.is_visible():
+            self._panel.render(self.snapshot, self.message_text())
 
     def _consume_show_request(self) -> None:
         """另一个实例（用户再次双击 exe）写了"显示窗口"请求 → 弹出主窗口。"""
@@ -365,16 +426,27 @@ class Shell:
             from . import voice_source
 
             current = voice_source.current_microphone_id()
-            remote = voice_source._pick(voice_source.list_capture_endpoints(), "remote")
+            detected = voice_source.source_for_endpoint(current)
+            if detected:
+                return detected
         except Exception:  # noqa: BLE001
-            return "遥控器"
-        return "遥控器" if current == remote.endpoint_id else "内置麦克风"
+            pass
+        return "遥控器"
+
+    def available_voice_sources(self) -> list[str]:
+        try:
+            from . import voice_source
+
+            return voice_source.available_sources()
+        except Exception:  # noqa: BLE001
+            return ["遥控器"]
 
     @property
     def voice_source(self) -> str:
         return self._voice_source
 
     def switch_voice_source(self, name: str) -> None:
+        previous = self._voice_source
         # 先乐观更新界面：胶囊立刻切过去并给出"切换中"提示，
         # 不要等后台线程跑完才变（否则看起来像卡住）。
         self._voice_source = name
@@ -389,10 +461,17 @@ class Shell:
             pass
         self.set_message(f"正在切换到{name}…（约 1 秒，切换完再按）", 12.0)
         self._notify_switch_ready()
-        self.window.render(self.snapshot, self.message_text())
+        if self.window is not None:
+            self.window.render(self.snapshot, self.message_text())
+        if self._panel is not None:
+            self._panel.render(self.snapshot, self.message_text())
         from . import voice_source
 
-        source = "remote" if name == "遥控器" else "builtin"
+        source = {
+            "遥控器": "remote",
+            "内置麦克风": "builtin",
+            "外接麦克风": "external",
+        }.get(name, "remote")
 
         def work():
             return voice_source.switch_to(source)
@@ -401,6 +480,7 @@ class Shell:
             import time as _time
 
             if isinstance(result, Exception):
+                self._voice_source = previous
                 self.set_message(f"切换语音来源失败：{result}", 10.0)
             else:
                 # 不重启服务（那要 3-8 秒且会让遥控器掉线）；只让桥接清掉残留的

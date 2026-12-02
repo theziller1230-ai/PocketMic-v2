@@ -83,6 +83,18 @@ def list_capture_endpoints() -> list[CaptureEndpoint]:
     return endpoints
 
 
+def _microphone_candidates(endpoints: list[CaptureEndpoint]) -> list[CaptureEndpoint]:
+    """Active, non-virtual recording endpoints (built-in or external)."""
+
+    return [
+        endpoint
+        for endpoint in endpoints
+        if endpoint.active
+        and "cable output" not in endpoint.name.casefold()
+        and "立体声混音" not in endpoint.name
+    ]
+
+
 def _pick(endpoints: list[CaptureEndpoint], target: str) -> CaptureEndpoint:
     active = [endpoint for endpoint in endpoints if endpoint.active]
     if target == "remote":
@@ -91,16 +103,68 @@ def _pick(endpoints: list[CaptureEndpoint], target: str) -> CaptureEndpoint:
                 return endpoint
         raise VoiceSourceError("没有找到 CABLE Output 录音端点（VB-CABLE 未安装？）")
 
-    preferred = [endpoint for endpoint in active if "麦克风" in endpoint.name]
-    candidates = preferred or [
-        endpoint
-        for endpoint in active
-        if "cable output" not in endpoint.name.casefold()
-        and "立体声混音" not in endpoint.name
-    ]
+    candidates = _microphone_candidates(endpoints)
     if not candidates:
-        raise VoiceSourceError("没有找到可用的内置麦克风")
-    return candidates[0]
+        raise VoiceSourceError("没有找到可用的麦克风")
+    preferred = [
+        endpoint
+        for endpoint in candidates
+        if "麦克风" in endpoint.name or "microphone" in endpoint.name.casefold()
+    ]
+    builtin = (preferred or candidates)[0]
+    if target == "builtin":
+        return builtin
+    if target == "external":
+        rest = [
+            endpoint
+            for endpoint in candidates
+            if endpoint.endpoint_id != builtin.endpoint_id
+        ]
+        if not rest:
+            raise VoiceSourceError("没有检测到额外的外接麦克风")
+        return rest[0]
+    raise VoiceSourceError(f"未知的语音来源：{target}")
+
+
+def source_for_endpoint(endpoint_id: str) -> str | None:
+    """Map the saved MMDevice id back to the UI label, if recognized."""
+
+    try:
+        endpoints = list_capture_endpoints()
+    except VoiceSourceError:
+        return None
+    for target, label in (
+        ("remote", "遥控器"),
+        ("builtin", "内置麦克风"),
+        ("external", "外接麦克风"),
+    ):
+        try:
+            if _pick(endpoints, target).endpoint_id == endpoint_id:
+                return label
+        except VoiceSourceError:
+            continue
+    return None
+
+
+def available_sources() -> list[str]:
+    """Labels that can be selected on this machine, in display order."""
+
+    try:
+        endpoints = list_capture_endpoints()
+    except VoiceSourceError:
+        return ["遥控器"]
+    result = []
+    for target, label in (
+        ("remote", "遥控器"),
+        ("builtin", "内置麦克风"),
+        ("external", "外接麦克风"),
+    ):
+        try:
+            _pick(endpoints, target)
+        except VoiceSourceError:
+            continue
+        result.append(label)
+    return result or ["遥控器"]
 
 
 def _read_document(path: Path) -> dict:
@@ -218,9 +282,9 @@ def _start_ime_service(timeout: float = 2.5, *, wait: bool = True) -> bool:
 
 
 def switch_to(target: str) -> CaptureEndpoint:
-    """把豆包麦克风切到 remote（CABLE Output）或 builtin（内置麦克风）。"""
+    """把豆包麦克风切到 remote / builtin / external。"""
 
-    if target not in ("remote", "builtin"):
+    if target not in ("remote", "builtin", "external"):
         raise VoiceSourceError(f"未知的语音来源：{target}")
 
     started = time.time()
