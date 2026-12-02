@@ -75,8 +75,8 @@ class TrayPanel(tk.Toplevel):
             cell = tk.Frame(status, bg=theme.CARD)
             cell.grid(row=index // 2, column=index % 2, sticky="ew",
                       padx=(0 if index % 2 == 0 else 8, 0), pady=1)
-            dot = label(cell, "◆", font=(theme.FONT_FAMILY, -10), fg=theme.STATUS_IDLE)
-            dot.pack(side="left", padx=(1, 5))
+            dot = label(cell, "◆", font=(theme.FONT_FAMILY, -12), fg=theme.STATUS_IDLE)
+            dot.pack(side="left", padx=(1, 6))
             label(cell, name, font=(theme.FONT_FAMILY, -11), fg=theme.MUTED).pack(side="left")
             state = label(cell, "—", font=(theme.FONT_FAMILY, -11), anchor="e")
             state.pack(side="right")
