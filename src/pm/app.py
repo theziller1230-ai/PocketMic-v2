@@ -615,8 +615,9 @@ class PocketMicApp:
                     except Exception:  # noqa: BLE001
                         pass
             # 首次读数可能早于 CONNECTED 被发布（此时 _set_runtime_battery_level
-            # 会丢弃），所以没拿到值时 10 秒重试；有了值就 5 分钟刷一次。
-            await asyncio.sleep(10 if self._runtime_battery_level is None else 300)
+            # 会丢弃），所以没拿到值时 10 秒重试；有了值就 15 分钟刷一次。
+            # 电量变化很慢，减少 GATT 唤醒就是减少遥控器无谓的无线活动。
+            await asyncio.sleep(10 if self._runtime_battery_level is None else 900)
 
     @staticmethod
     def _decode_battery_level(buffer, winrt) -> Optional[int]:
