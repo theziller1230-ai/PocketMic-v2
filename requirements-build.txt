@@ -1,0 +1,18 @@
+# 构建依赖（必须精确锁定：winrt 4.x 与项目的蓝牙枚举不兼容）
+frida==17.15.3
+pyinstaller==6.21.0
+pyinstaller-hooks-contrib==2026.9
+pefile==2024.8.26
+comtypes==1.4.16
+sounddevice==0.5.5
+uiautomation==2.0.29
+numpy==2.4.3
+typing_extensions==4.16.0
+pywin32-ctypes==0.2.3
+winrt-runtime==3.2.1
+winrt-Windows.Devices.Bluetooth==3.2.1
+winrt-Windows.Devices.Bluetooth.GenericAttributeProfile==3.2.1
+winrt-Windows.Devices.Enumeration==3.2.1
+winrt-Windows.Foundation==3.2.1
+winrt-Windows.Foundation.Collections==3.2.1
+winrt-Windows.Storage.Streams==3.2.1

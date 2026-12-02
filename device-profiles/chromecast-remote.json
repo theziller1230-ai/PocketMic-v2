@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "chromecast-remote",
+  "displayName": "谷歌 Chromecast 遥控器",
+  "vendor": "Google",
+  "model": "Chromecast Voice Remote",
+  "support": {
+    "status": "implemented",
+    "notes": "按键、语音、电量与语音来源切换均在本机实测；语音经 ATVV 解码后写入 VB-CABLE。"
+  },
+  "identity": {"bluetoothNames": ["Chromecast Remote"], "hid": {"vendorId": 6353, "productId": 37968}},
+  "transports": [
+    {"kind": "ble-gatt", "role": "voice-input", "status": "implemented", "notes": "Windows 蓝牙 ETW/Frida 接收 ATVV 通知，WinRT GATT 发送控制与读取电量。"},
+    {"kind": "bluetooth-hid", "role": "button-input", "status": "implemented", "notes": "8 字节 ATT 按键报告由独立接收进程校验后转发。"}
+  ],
+  "capabilities": ["voice-capture", "press-to-talk", "button-input", "host-key-mapping", "device-status"],
+  "platforms": [{"platform": "windows", "status": "implemented", "notes": "Windows 10 x64，管理员运行。"}],
+  "sources": ["https://github.com/theziller1230-ai/PocketMic-v2"]
+}

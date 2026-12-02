@@ -1,0 +1,37 @@
+PocketMic V2 1.0.110 使用说明
+================================
+
+一、先装三个外部组件（只需一次）
+1. VB-CABLE 虚拟声卡：https://vb-audio.com/Cable/
+   安装后重启电脑。程序不捆绑驱动。
+2. 豆包输入法：安装后把麦克风设为 CABLE Output，并开启免按模式。
+   已适配版本：0.9.0.0 / 0.9.1.22 / 0.9.2.7 / 0.9.3.20 / 1.0.0.23。
+3. 遥控器：Windows 设置 → 蓝牙 → 添加设备 → Chromecast Remote。
+
+二、启动
+1. 解压 zip 到任意目录，不要只把 PocketMic.exe 拖出来：
+   它需要同目录的「程序文件」文件夹。
+2. 右键 PocketMic.exe → 以管理员身份运行。
+3. 首次提示安装 HID helper 时按提示授权。
+4. 主窗口 → 语音设置 → 输出端点选：
+   CABLE Input (VB-Audio Virtual Cable)  [WASAPI]
+5. 关窗口只是隐藏到托盘；托盘右键「退出程序」才真正退出。
+
+三、使用
+- 按住遥控器语音键说话，松开后文字经豆包输入法上屏。
+- 其他按键按「按键映射」页的配置执行。
+- 切换「内置麦克风 ↔ 遥控器」后，等提示“可以说话了”再按语音键。
+
+四、出问题看哪里
+%LOCALAPPDATA%\RemoteMic\RC003\logs\app.log
+%LOCALAPPDATA%\RemoteMic\RC003\logs\pocketmic-crash.log
+状态原始数据：
+%LOCALAPPDATA%\RemoteMic\RC003\bridge-runtime-status-s1.json
+
+五、卸载
+退出程序，删除解压目录即可。配置和日志在
+%LOCALAPPDATA%\RemoteMic\RC003，可一并删除。
+VB-CABLE 和豆包输入法按各自卸载方式处理。
+
+说明：本项目按 GPL-3.0-only 开源；详细依赖、构建和许可见 README.md、
+LICENSE.md、COPYRIGHT.md。

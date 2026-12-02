@@ -1,0 +1,10 @@
+.venv/
+.build/
+dist*/
+build/pyinstaller-work*/
+__pycache__/
+*.pyc
+ui-v3.png
+ui-v5.png
+*.spec.bak
+*.zip
