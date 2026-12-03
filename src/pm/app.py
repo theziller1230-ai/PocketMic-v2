@@ -558,7 +558,8 @@ class PocketMicApp:
         """谷歌遥控器走 Frida/HID 通道，没有 GATT 会话；单独读一次电池等级。
 
         只做 READ（0x180f/0x2a19），不写 CCCD：部分遥控器的电池特征只有 read，
-        没有 notify，先订阅会直接失败。读到后每 5 分钟刷新一次。
+        没有 notify，先订阅会直接失败。只有连接成功后才会读；掉线期间完全
+        不发起 GATT，避免为了一个电量数字反复骚扰遥控器。
         """
 
         import uuid
@@ -573,6 +574,14 @@ class PocketMicApp:
         level_uuid = "00002a19-0000-1000-8000-00805f9b34fb"
 
         while True:
+            # 未连接时不读电量：没有连接就没有有意义的电量，也不该为了
+            # 一个数字反复唤醒 GATT。接收进程重连成功后这里会自动继续。
+            if (
+                self._runtime_connection_state
+                is not bridge_runtime_status.BridgeConnectionState.CONNECTED
+            ):
+                await asyncio.sleep(1)
+                continue
             device = None
             try:
                 candidates = await ble_transport_winrt.discover_candidates(
@@ -631,16 +640,9 @@ class PocketMicApp:
                         device.close()
                     except Exception:  # noqa: BLE001
                         pass
-            # 首次读数可能早于 CONNECTED 被发布（此时 _set_runtime_battery_level
-            # 会丢弃）。连接中 10 秒重试；未连接时 60 秒退避，避免 worker 掉线后
-            # 每 10 秒无谓唤醒遥控器 GATT。有了值就 15 分钟刷一次。
-            if self._runtime_battery_level is not None:
-                delay = 900
-            elif self._runtime_connection_state is bridge_runtime_status.BridgeConnectionState.CONNECTING:
-                delay = 10
-            else:
-                delay = 60
-            await asyncio.sleep(delay)
+            # 连接状态下读失败（例如电池服务短暂不可用）10 秒重试；
+            # 有值后 15 分钟刷新一次。掉线期间不会走到这里。
+            await asyncio.sleep(900 if self._runtime_battery_level is not None else 10)
 
     @staticmethod
     def _decode_battery_level(buffer, winrt) -> Optional[int]:
