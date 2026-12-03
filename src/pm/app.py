@@ -430,6 +430,8 @@ class PocketMicApp:
             on_first_frame=self._on_voice_audio_first_frame,
         )
         self._event_loop = asyncio.get_event_loop()
+        self._reconnect_event = None
+        self._reconnect_requested = False
         # Physical input belongs to the bridge-worker lifetime.
         self._accept_input_events = True
 
@@ -525,6 +527,9 @@ class PocketMicApp:
             telemetry = self._event_loop.create_task(
                 self._chromecast_battery_telemetry()
             )
+            self._reconnect_event = asyncio.Event()
+            if self._reconnect_requested:
+                self._reconnect_event.set()
             restart_delay = 2.0
             try:
                 while not self._chromecast_runtime.stopping.is_set():
@@ -542,8 +547,15 @@ class PocketMicApp:
                         self._publish_runtime_status(
                             bridge_runtime_status.BridgeConnectionState.WAITING_FOR_DEVICE
                         )
-                        await asyncio.sleep(restart_delay)
-                        restart_delay = min(60.0, restart_delay * 2.0)
+                        try:
+                            await asyncio.wait_for(
+                                self._reconnect_event.wait(),
+                                timeout=restart_delay,
+                            )
+                            self._reconnect_event.clear()
+                            restart_delay = 2.0
+                        except asyncio.TimeoutError:
+                            restart_delay = min(60.0, restart_delay * 2.0)
             finally:
                 telemetry.cancel()
                 await asyncio.gather(telemetry, return_exceptions=True)
@@ -659,7 +671,12 @@ class PocketMicApp:
         await self._chromecast_runtime.stop()
 
     def request_connection_retry_now(self) -> None:
-        return  # Chromecast has no unsolicited, repeated UAC prompts or retry loop.
+        """Wake the receiver supervisor immediately (manual reconnect or key activity)."""
+        self._reconnect_requested = True
+        event = getattr(self, "_reconnect_event", None)
+        loop = getattr(self, "_event_loop", None)
+        if event is not None and loop is not None and not loop.is_closed():
+            loop.call_soon_threadsafe(event.set)
 
     def _request_cleanup(self) -> None:
         """Legacy voice/audio owners request a BLE reconnect; Chromecast owns
@@ -2517,6 +2534,11 @@ class PocketMicApp:
         _listener: Optional[raw_input_windows.RawInputButtonListener] = None,
         _generation: Optional[int] = None,
     ) -> None:
+        if is_pressed:
+            # A physical key is the earliest reliable wake signal. If the
+            # receiver supervisor is waiting in backoff, retry now instead of
+            # making the user wait for the next 2-60 s timer.
+            self.request_connection_retry_now()
         event_source = {
             "keyboard": "raw_keyboard",
             "hid": "raw_hid",

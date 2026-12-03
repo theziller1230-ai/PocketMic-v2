@@ -200,6 +200,10 @@ class Shell:
 
     def show_tray_panel(self) -> None:
         self._log_tray_event("panel show requested")
+        try:
+            bridge_launcher.reconnect_in_process_bridge_now()
+        except Exception:  # noqa: BLE001 - opening the panel must never fail
+            pass
         if self._panel is None:
             from .tray_panel import TrayPanel
 
