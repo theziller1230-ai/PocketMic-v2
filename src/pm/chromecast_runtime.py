@@ -120,10 +120,10 @@ class ChromecastRuntime:
             self.services.logger.warning("Chromecast receiver: stage=%s code=%s; %s",
                                  self.client.failure_stage, self.client.failure_code,
                                  message(self.client.reason))
-            # Preserve a visible reason until the user stops/restarts; do not
-            # automatically repeat permission prompts after a failed start.
-            while not self.stopping.is_set():
-                await asyncio.sleep(.1)
+            # Leave the failed attempt so the app-level supervisor can retry
+            # with backoff. The worker is a child process; its crash must not
+            # leave the tray permanently stuck at "等待设备".
+            raise
         finally:
             # Keep ownership on teardown failure; the desktop must not switch
             # entities over a receiver whose exit has not been confirmed.

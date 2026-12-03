@@ -525,8 +525,25 @@ class PocketMicApp:
             telemetry = self._event_loop.create_task(
                 self._chromecast_battery_telemetry()
             )
+            restart_delay = 2.0
             try:
-                await self._chromecast_runtime.run()
+                while not self._chromecast_runtime.stopping.is_set():
+                    try:
+                        await self._chromecast_runtime.run()
+                        break
+                    except asyncio.CancelledError:
+                        raise
+                    except Exception as exc:  # noqa: BLE001 - receiver crash must not end the app
+                        self._logger.warning(
+                            "Chromecast runtime failed; restarting in %.0fs: error_type=%s",
+                            restart_delay,
+                            type(exc).__name__,
+                        )
+                        self._publish_runtime_status(
+                            bridge_runtime_status.BridgeConnectionState.WAITING_FOR_DEVICE
+                        )
+                        await asyncio.sleep(restart_delay)
+                        restart_delay = min(60.0, restart_delay * 2.0)
             finally:
                 telemetry.cancel()
                 await asyncio.gather(telemetry, return_exceptions=True)
@@ -615,9 +632,15 @@ class PocketMicApp:
                     except Exception:  # noqa: BLE001
                         pass
             # 首次读数可能早于 CONNECTED 被发布（此时 _set_runtime_battery_level
-            # 会丢弃），所以没拿到值时 10 秒重试；有了值就 15 分钟刷一次。
-            # 电量变化很慢，减少 GATT 唤醒就是减少遥控器无谓的无线活动。
-            await asyncio.sleep(10 if self._runtime_battery_level is None else 900)
+            # 会丢弃）。连接中 10 秒重试；未连接时 60 秒退避，避免 worker 掉线后
+            # 每 10 秒无谓唤醒遥控器 GATT。有了值就 15 分钟刷一次。
+            if self._runtime_battery_level is not None:
+                delay = 900
+            elif self._runtime_connection_state is bridge_runtime_status.BridgeConnectionState.CONNECTING:
+                delay = 10
+            else:
+                delay = 60
+            await asyncio.sleep(delay)
 
     @staticmethod
     def _decode_battery_level(buffer, winrt) -> Optional[int]:
