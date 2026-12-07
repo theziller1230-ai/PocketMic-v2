@@ -70,6 +70,7 @@ class Shell:
         self._pending_open = threading.Event()
         self._pending_panel = threading.Event()
         self._pending_quit = threading.Event()
+        self._service_restarting = False
 
         self.window = None
         try:
@@ -244,6 +245,44 @@ class Shell:
 
     def reconnect_now(self) -> None:
         bridge_launcher.reconnect_in_process_bridge_now()
+
+    def restart_service(self) -> None:
+        """重启进程内桥接服务：停掉再拉起，让 BLE 与豆包注入重新握手。
+
+        托盘小面板右上角的 ↻ 走这里。停服务最多等 3 秒，不能卡住 Tk
+        主循环，所以“停 + 起”整个放在后台线程，完成后回主线程刷新。
+        """
+
+        if self._service_restarting:
+            return
+        self._service_restarting = True
+        self._log_tray_event("service restart requested")
+        self.set_message("正在重启服务…", 15.0)
+        self.refresh_now()
+
+        def work():
+            try:
+                bridge_launcher.stop_in_process_bridge(
+                    timeout=3.0, reason="ui_service_restart"
+                )
+            except Exception as exc:  # noqa: BLE001 - 停不下来也要尝试重新拉起
+                self._log_tray_event(
+                    f"service restart: stop failed: {type(exc).__name__}"
+                )
+            return bridge_launcher.start_in_process_bridge(
+                launch_voice_program_on_start=True
+            )
+
+        def done(result) -> None:
+            self._service_restarting = False
+            if isinstance(result, bridge_launcher.PendingBridgeLaunch):
+                self._poll_launch(result)
+            else:
+                self._launch_error = launch_error_text(result)
+            self.set_message("服务已重启，正在重新连接…", 5.0)
+            self.refresh_now()
+
+        self._run_async(work, done, "重启服务")
 
     # -- 状态 -----------------------------------------------------------
     def _notify_switch_ready(self) -> None:

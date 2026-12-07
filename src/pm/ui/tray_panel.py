@@ -57,7 +57,7 @@ class TrayPanel(tk.Toplevel):
         self.badge = Pill(header, "状态未知", bg=theme.STATUS_IDLE, fg="#FFFFFF",
                           font=(theme.FONT_FAMILY, -11), padx=6, pady=1)
         self.badge.pack(side="left", padx=(8, 0))
-        Link(header, "↻", command=self.shell.refresh_now).pack(side="right")
+        Link(header, "↻", command=self.shell.restart_service).pack(side="right")
 
         self._divider(inner, (9, 7))
 
