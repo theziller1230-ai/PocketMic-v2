@@ -468,7 +468,7 @@ class Shell:
     # -- 语音来源 -------------------------------------------------------
     def _initial_voice_source(self) -> str:
         try:
-            from . import voice_source
+            from .. import voice_source
 
             current = voice_source.current_microphone_id()
             detected = voice_source.source_for_endpoint(current)
@@ -480,7 +480,7 @@ class Shell:
 
     def available_voice_sources(self) -> list[str]:
         try:
-            from . import voice_source
+            from .. import voice_source
 
             return voice_source.available_sources()
         except Exception:  # noqa: BLE001
@@ -510,7 +510,7 @@ class Shell:
             self.window.render(self.snapshot, self.message_text())
         if self._panel is not None:
             self._panel.render(self.snapshot, self.message_text())
-        from . import voice_source
+        from .. import voice_source
 
         source = {
             "遥控器": "remote",

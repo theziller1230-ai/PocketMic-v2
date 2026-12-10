@@ -47,9 +47,9 @@ LOG_FILENAME = "app.log"
 HID_HELPER_LOG_FILENAME = "hid-helper.log"
 HID_HELPER_LOG_MAX_BYTES = 512 * 1024
 HID_HELPER_LOG_BACKUP_COUNT = 1
-LOG_MAX_BYTES = 512 * 1024
-LOG_BACKUP_COUNT = 1
-# Pre-512-KiB app/trace backups remain exportable until a successful rotation.
+LOG_MAX_BYTES = 4 * 1024 * 1024
+LOG_BACKUP_COUNT = 5
+# Pre-rotation app/trace backups remain exportable until a successful rotation.
 LEGACY_LOG_BACKUP_COUNT = 3
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
 

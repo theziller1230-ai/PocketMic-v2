@@ -256,8 +256,7 @@ def _qt_runtime_check() -> int:
         "pm.ui.theme",
         "pm.ui.widgets",
         "pm.ui.win32",
-        "pm.ui.voice_source",
-        "pm.ui.menu",
+        "pm.voice_source",
     ):
         importlib.import_module(module_name)
 

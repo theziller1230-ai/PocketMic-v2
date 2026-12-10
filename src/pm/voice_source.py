@@ -13,15 +13,12 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
 import time
 import winreg
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
-AUTO_DETECT_ID = "ime_auto_detect_microphone_id"
-IME_SERVICE_NAME = "ImeService.exe"
+from .doubao_ime_service import ime_running, start_ime_service, stop_ime_service
 
 _CAPTURE_ROOT = r"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Capture"
 _PROPERTY_FRIENDLY_NAME = "{a45c254e-df1c-4efd-8020-67d146a850e0},2"
@@ -43,10 +40,6 @@ def _doubao_config_path() -> Path:
     appdata = os.environ.get("APPDATA")
     base = Path(appdata) if appdata else Path.home() / "AppData" / "Roaming"
     return base / "DoubaoIme" / "conf" / "config.json"
-
-
-def doubao_installed() -> bool:
-    return _doubao_config_path().is_file()
 
 
 def list_capture_endpoints() -> list[CaptureEndpoint]:
@@ -194,93 +187,6 @@ def current_microphone_id() -> str:
     return value if isinstance(value, str) else ""
 
 
-IME_WATCHDOG_CANDIDATES = (
-    Path(r"C:\Program Files\DoubaoIME\bootstrap\ImeWatchdog.exe"),
-    Path(r"C:\Program Files (x86)\DoubaoIME\bootstrap\ImeWatchdog.exe"),
-)
-
-
-def _tasklist_has_ime() -> bool:
-    result = subprocess.run(
-        ["tasklist", "/FI", f"IMAGENAME eq {IME_SERVICE_NAME}"],
-        capture_output=True,
-        text=True,
-        errors="replace",
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    )
-    return IME_SERVICE_NAME.casefold() in (result.stdout or "").casefold()
-
-
-def _stop_ime_service(timeout: float = 2.0) -> bool:
-    """结束 ImeService.exe，并等它真的退出（不等 watchdog）。"""
-
-    result = subprocess.run(
-        ["taskkill", "/F", "/IM", IME_SERVICE_NAME],
-        capture_output=True,
-        text=True,
-        errors="replace",
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    )
-    if result.returncode != 0:
-        return False
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        if not _tasklist_has_ime():
-            return True
-        time.sleep(0.05)
-    return not _tasklist_has_ime()
-
-
-def _ime_executable() -> Path | None:
-    """按豆包自己记录的 VersionDir 找 ImeService.exe（不猜最新目录）。"""
-
-    try:
-        import winreg
-
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\DoubaoIme") as key:
-            value, _kind = winreg.QueryValueEx(key, "VersionDir")
-    except (OSError, ImportError):
-        return None
-    if not isinstance(value, str) or not value:
-        return None
-    candidate = Path(value) / IME_SERVICE_NAME
-    return candidate if candidate.is_file() else None
-
-
-def _start_ime_service(timeout: float = 2.5, *, wait: bool = True) -> bool:
-    """自己把 IME 拉起来。
-
-    watchdog 的轮询间隔约 1.5s；直接启动 ImeService 能把这 1.5s 省掉，
-    失败再退回启动 watchdog（它会照常把服务拉起来）。
-    """
-
-    if _tasklist_has_ime():
-        return True
-    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    executable = _ime_executable()
-    if executable is not None:
-        try:
-            subprocess.Popen([str(executable)], creationflags=flags)
-        except OSError:
-            executable = None
-    if executable is None:
-        for candidate in IME_WATCHDOG_CANDIDATES:
-            if candidate.is_file():
-                try:
-                    subprocess.Popen([str(candidate)], creationflags=flags)
-                except OSError:
-                    continue
-                break
-    if not wait:
-        return True
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        if _tasklist_has_ime():
-            return True
-        time.sleep(0.05)
-    return _tasklist_has_ime()
-
-
 def switch_to(target: str) -> CaptureEndpoint:
     """把豆包麦克风切到 remote / builtin / external。"""
 
@@ -294,8 +200,8 @@ def switch_to(target: str) -> CaptureEndpoint:
 
     # 上一轮可能刚把 IME 拉起来（还没完全 ready）。此时不试图 kill，
     # 直接写配置再拉起即可，否则 taskkill 会失败 → 用户看到"切换不了"。
-    if _tasklist_has_ime():
-        if not _stop_ime_service():
+    if ime_running():
+        if not stop_ime_service():
             raise VoiceSourceError("结束 ImeService.exe 失败，麦克风可能未生效")
     killed_at = time.time()
 
@@ -304,7 +210,7 @@ def switch_to(target: str) -> CaptureEndpoint:
 
     # 配置写进去就算生效（IME 启动时读取）；立刻返回，不等进程起来。
     # 等 IME 重启完再返回会让界面白等 2 秒，而用户其实已经可以继续操作。
-    _start_ime_service(wait=False)
+    start_ime_service(wait=False)
     elapsed = time.time() - started
     _log_switch(
         f"voice source switch: target={target} kill={killed_at - started:.2f}s "

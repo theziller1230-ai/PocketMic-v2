@@ -41,6 +41,7 @@ from . import (
     chromecast_runtime,
     config,
     diagnostic_trace,
+    doubao_ime_service,
     doubao_rpc,
     element_navigation_control_windows,
     element_navigation_runtime,
@@ -56,6 +57,7 @@ from . import (
     voice_interaction_diagnostics_windows,
     voice_playback_session_windows,
     voice_program_manager,
+    voice_source,
     wetype_control_windows,
     win32_input,
     win32_keys,
@@ -236,6 +238,8 @@ class PocketMicApp:
             __version__
         )
         self._runtime_status_lock = threading.Lock()
+        self._doubao_recovery_lock = threading.Lock()
+        self._doubao_recovery_last = 0.0
         self._runtime_connection_state = (
             bridge_runtime_status.BridgeConnectionState.WAITING_FOR_DEVICE
         )
@@ -475,7 +479,59 @@ class PocketMicApp:
             set_result=lambda *args, **kw: self._set_runtime_voice_result(*args, **kw),
             wait_sogou=lambda: self._wait_for_sogou_voice_process(),
             disable_forwarding=lambda: setattr(self, "_voice_pcm_forwarding_enabled", False),
+            recover_doubao_capture=lambda: self._recover_doubao_capture(),
         ))
+
+    # Doubao can accept the voice shortcut and still never open a capture
+    # session (2026-12-10: 8 attempts, marker confirmed, capture_pid=0). Only a
+    # fresh ImeService clears that state. Rate-limit the restart so a wedged
+    # engine cannot kill the user's typing on every subsequent failed press.
+    _DOUBAO_RECOVERY_MIN_INTERVAL_SECONDS = 60.0
+
+    def _recover_doubao_capture(self) -> None:
+        now = time.monotonic()
+        with self._doubao_recovery_lock:
+            if now - self._doubao_recovery_last < self._DOUBAO_RECOVERY_MIN_INTERVAL_SECONDS:
+                return
+            self._doubao_recovery_last = now
+        threading.Thread(
+            target=self._recover_doubao_capture_worker,
+            name="doubao-capture-recovery",
+            daemon=True,
+        ).start()
+
+    def _recover_doubao_capture_worker(self) -> None:
+        # The failed attempt has already run its stop cleanup, and the wedged
+        # engine cannot serve the next press either way, so restart immediately
+        # instead of waiting for an idle host.
+        try:
+            endpoints = voice_source.list_capture_endpoints()
+            active = {endpoint.endpoint_id for endpoint in endpoints if endpoint.active}
+            current = voice_source.current_microphone_id()
+            selected = next(
+                (endpoint for endpoint in endpoints if endpoint.endpoint_id == current),
+                None)
+            self._logger.warning(
+                "Doubao voice recovery: selected microphone=%s active=%s",
+                selected.name if selected is not None else "unavailable",
+                bool(selected is not None and selected.active))
+            if current and current not in active:
+                self._logger.warning(
+                    "Doubao voice recovery: the configured microphone is "
+                    "unavailable; restoring CABLE Output")
+                voice_source.switch_to("remote")
+                self._logger.info(
+                    "Doubao voice recovery: microphone restored to CABLE Output")
+                return
+            if doubao_ime_service.restart_ime_service():
+                self._logger.warning(
+                    "Doubao voice recovery: ImeService restarted after an "
+                    "accepted shortcut opened no capture; press the voice key again")
+            else:
+                self._logger.warning(
+                    "Doubao voice recovery: ImeService restart failed")
+        except Exception:
+            self._logger.exception("Doubao voice recovery failed")
 
     def _current_voice_runtime_state(self):
         with self._runtime_status_lock:

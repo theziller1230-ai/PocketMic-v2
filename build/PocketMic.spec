@@ -111,7 +111,7 @@ hiddenimports = [
     "pm.ui.theme",
     "pm.ui.widgets",
     "pm.ui.win32",
-    "pm.ui.voice_source",
+    "pm.voice_source",
 ]
 
 EXCLUDES = [

@@ -75,6 +75,7 @@ class VoiceHostServices:
     set_result: Callable
     wait_sogou: Callable
     disable_forwarding: Callable
+    recover_doubao_capture: Callable
 
 
 class VoiceHost:
@@ -1335,6 +1336,19 @@ class VoiceHost:
             }.get(self.provider, "Voice host")
             self._fail_voice(f"{label} microphone startup was not confirmed")
             self._stop_host()
+            if (self.provider == voice_program_manager.VOICE_PROGRAM_DOUBAO_IME
+                    and confirmed is None):
+                # Doubao accepted the shortcut (its marker was confirmed) yet
+                # opened no capture session. Only a fresh ImeService clears
+                # that state; do it in the background so the next press works.
+                self._request_doubao_capture_recovery()
+
+    def _request_doubao_capture_recovery(self):
+        try:
+            self.services.recover_doubao_capture()
+        except Exception:
+            self.services.logger.exception(
+                "Doubao capture recovery could not be requested")
 
     def _doubao_physicalizer_healthy(self):
         generation = self._doubao_physicalizer_generation
