@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PocketMic · 图标设计</title>
+<style>
+  :root {
+    --ground: #f5f5f7;
+    --card: #ffffff;
+    --ink: #1d1d1f;
+    --ink-soft: #6e6e73;
+    --line: #e5e5ea;
+    --blue: #007aff;
+    --green: #34c759;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { max-width: 1040px; margin: 0 auto; padding: 48px 28px 64px; }
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 36px; }
+  h1 { margin: 0; font-size: 32px; line-height: 38px; font-weight: 600; letter-spacing: -0.025em; }
+  .sub { margin: 8px 0 0; font-size: 14px; line-height: 22px; color: var(--ink-soft); max-width: 530px; }
+  .tag { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink-soft); font-size: 12px; white-space: nowrap; }
+  .hero {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 48px;
+    align-items: center;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 40px;
+    margin-bottom: 28px;
+  }
+  .hero-icon-wrap { display: flex; align-items: center; justify-content: center; }
+  .app-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    border-radius: 22.37%;
+    overflow: hidden;
+  }
+  .app-icon svg { width: 64%; height: 64%; display: block; }
+  .blue { background: var(--blue); color: #fff; }
+  .white { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+  .dark { background: var(--ink); color: #fff; }
+  .hero h2 { margin: 0; font-size: 24px; line-height: 30px; font-weight: 600; letter-spacing: -0.02em; }
+  .hero p { margin: 10px 0 0; font-size: 14px; line-height: 22px; color: var(--ink-soft); }
+  .specs { margin-top: 22px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; }
+  .spec { border-top: 1px solid var(--line); padding-top: 10px; }
+  .spec b { display: block; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--ink-soft); margin-bottom: 3px; }
+  .spec span { font-size: 13px; line-height: 20px; }
+  h3 { margin: 40px 0 14px; font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -0.015em; }
+  .concepts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .concept {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 26px 20px 20px;
+  }
+  .concept .app-icon { width: 112px; height: 112px; }
+  .concept .name { font-size: 14px; line-height: 20px; font-weight: 600; text-align: center; }
+  .concept .note { font-size: 12px; line-height: 18px; color: var(--ink-soft); text-align: center; }
+  .pick { position: relative; border-color: var(--blue); }
+  .pick::after {
+    content: "推荐";
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 11px;
+    background: var(--blue);
+    color: #fff;
+    font-size: 11px;
+    line-height: 22px;
+    font-weight: 600;
+  }
+  .sizes-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px 28px; }
+  .sizes { display: flex; align-items: flex-end; gap: 32px; flex-wrap: wrap; }
+  .size { display: flex; flex-direction: column; align-items: center; gap: 9px; }
+  .size .app-icon { width: var(--s); height: var(--s); }
+  .size span { font-size: 12px; line-height: 16px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .taskbars { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+  .taskbar { border-radius: 12px; padding: 14px 18px; display: flex; align-items: center; gap: 18px; }
+  .taskbar.darkbar { background: #242426; color: #f5f5f7; }
+  .taskbar.lightbar { background: #ffffff; color: #1d1d1f; border: 1px solid var(--line); }
+  .taskbar .label { font-size: 12px; line-height: 16px; margin-left: auto; opacity: .7; }
+  .mark { display: inline-flex; align-items: center; justify-content: center; color: currentColor; }
+  .mark svg { display: block; }
+  .markrow { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
+  .markitem { display: flex; align-items: center; gap: 8px; }
+  .markitem .mark { width: 36px; height: 36px; border-radius: 8px; background: var(--ground); color: var(--ink); justify-content: flex-start; padding-left: 9px; }
+  .markitem .mark svg { width: 18px; height: 18px; }
+  .markitem .txt { font-size: 13px; font-weight: 600; letter-spacing: -0.01em; }
+  .rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .rule { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .rule b { display: block; font-size: 13px; line-height: 18px; margin-bottom: 4px; }
+  .rule span { font-size: 12px; line-height: 18px; color: var(--ink-soft); }
+  footer { margin-top: 32px; font-size: 12px; line-height: 18px; color: var(--ink-soft); }
+  @media (max-width: 820px) {
+    .hero { grid-template-columns: 1fr; gap: 28px; padding: 28px; }
+    .concepts, .rules { grid-template-columns: 1fr; }
+    .taskbars { grid-template-columns: 1fr; }
+    header { align-items: flex-start; flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+<!-- Shared feather glyph: one 24px grid, solid plume, two clear barb cuts, one stem. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <mask id="feather-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+      <rect width="24" height="24" fill="#fff"/>
+      <path d="M10.4 13.6 13.9 15.1" stroke="#000" stroke-width="1.15" stroke-linecap="round"/>
+      <path d="M14.3 9.7 17.0 10.8" stroke="#000" stroke-width="1.05" stroke-linecap="round"/>
+    </mask>
+    <g id="feather-glyph">
+      <path d="M4.2 19.8 Q4.0 9.4 19.8 4.2 Q14.2 20.0 4.2 19.8 Z" fill="currentColor" mask="url(#feather-cut)"/>
+      <path d="M4.2 19.8 2.6 21.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+    </g>
+  </defs>
+</svg>
+
+<div class="page">
+  <header>
+    <div>
+      <h1>PocketMic · 羽毛图标</h1>
+      <p class="sub">Apple 极简方向：一个 squircle 底、一根干净的白羽。去掉多余细节，让 16px 的托盘图标也能一眼认出。</p>
+    </div>
+    <span class="tag">已应用 · 深墨底白羽</span>
+  </header>
+
+  <section class="hero">
+    <div class="hero-icon-wrap">
+      <div class="app-icon dark" style="width:220px;height:220px" aria-label="已应用应用图标：深墨圆角方形，白色羽毛">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#feather-glyph"/></svg>
+      </div>
+    </div>
+    <div>
+      <h2>深墨底白羽</h2>
+      <p>应用图标用与界面主文字相同的深墨 #1D1D1F，和内部羽毛、托盘深色羽毛保持一致，视觉最安静。羽毛的羽枝从三根减到两根，外轮廓留出呼吸边距，16px 下仍然清楚。</p>
+      <div class="specs">
+        <div class="spec"><b>轮廓</b><span>Apple squircle · 圆角 22.37%</span></div>
+        <div class="spec"><b>画板</b><span>24 × 24 网格 · 实心羽片 + 两根透明羽枝缝</span></div>
+        <div class="spec"><b>主色</b><span>#1D1D1F 深墨底 / #FFFFFF 白羽</span></div>
+        <div class="spec"><b>小尺寸</b><span>16 / 24 / 32 / 48 / 64 / 128 / 256 px</span></div>
+      </div>
+    </div>
+  </section>
+
+  <h3>三个方向</h3>
+  <div class="concepts">
+    <div class="concept">
+      <div class="app-icon white" aria-label="白底深墨羽毛图标">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#feather-glyph"/></svg>
+      </div>
+      <div class="name">白底 · 深墨羽</div>
+      <div class="note">最克制，和主界面最接近；任务栏深色主题下仍能看见白色圆角底。</div>
+    </div>
+    <div class="concept">
+      <div class="app-icon blue" aria-label="蓝底白羽图标">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#feather-glyph"/></svg>
+      </div>
+      <div class="name">蓝底 · 白羽</div>
+      <div class="note">备选。Apple 强调色方案；如果以后想让图标更醒目，可以运行 --style blue 切回。</div>
+    </div>
+    <div class="concept pick">
+      <div class="app-icon dark" aria-label="深墨底白羽图标">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#feather-glyph"/></svg>
+      </div>
+      <div class="name">深墨底 · 白羽</div>
+      <div class="note">推荐并已应用。与界面主文字、应用内羽毛、托盘深色羽毛完全一致。</div>
+    </div>
+  </div>
+
+  <h3>实际尺寸</h3>
+  <div class="sizes-card">
+    <div class="sizes">
+      <div class="size"><div class="app-icon dark" style="--s:128px" aria-label="128px 图标"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#feather-glyph"/></svg></div><span>128 px</span></div>
+      <div class="size"><div class="app-icon dark" style="--s:64px" aria-label="64px 图标"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#feather-glyph"/></svg></div><span>64 px</span></div>
+      <div class="size"><div class="app-icon dark" style="--s:48px" aria-label="48px 图标"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#feather-glyph"/></svg></div><span>48 px</span></div>
+      <div class="size"><div class="app-icon dark" style="--s:32px" aria-label="32px 图标"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#feather-glyph"/></svg></div><span>32 px</span></div>
+      <div class="size"><div class="app-icon dark" style="--s:24px" aria-label="24px 图标"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#feather-glyph"/></svg></div><span>24 px</span></div>
+      <div class="size"><div class="app-icon dark" style="--s:16px" aria-label="16px 图标"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#feather-glyph"/></svg></div><span>16 px</span></div>
+    </div>
+  </div>
+
+  <h3>托盘图标</h3>
+  <div class="taskbars">
+    <div class="taskbar darkbar">
+      <div class="app-icon dark" style="width:16px;height:16px" aria-label="16px 托盘图标"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#feather-glyph"/></svg></div>
+      <div class="app-icon dark" style="width:24px;height:24px" aria-label="24px 托盘图标"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#feather-glyph"/></svg></div>
+      <div class="app-icon dark" style="width:32px;height:32px" aria-label="32px 托盘图标"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#feather-glyph"/></svg></div>
+      <span class="label">深色任务栏 · 深墨底白羽</span>
+    </div>
+    <div class="taskbar lightbar">
+      <div class="app-icon dark" style="width:16px;height:16px" aria-label="16px 托盘图标"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#feather-glyph"/></svg></div>
+      <div class="app-icon dark" style="width:24px;height:24px" aria-label="24px 托盘图标"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#feather-glyph"/></svg></div>
+      <div class="app-icon dark" style="width:32px;height:32px" aria-label="32px 托盘图标"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#feather-glyph"/></svg></div>
+      <span class="label">浅色任务栏 · 深墨底白羽</span>
+    </div>
+  </div>
+
+  <h3>应用内标记</h3>
+  <div class="sizes-card">
+    <div class="markrow">
+      <div class="markitem"><div class="app-icon dark" style="width:20px;height:20px" aria-label="20px 标题栏图标"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#feather-glyph"/></svg></div><span class="txt">PocketMic</span></div>
+      <div class="markitem"><div class="app-icon dark" style="width:40px;height:40px" aria-label="小尺寸应用图标"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#feather-glyph"/></svg></div><span class="txt">小尺寸应用图标</span></div>
+    </div>
+  </div>
+
+  <h3>设计规则</h3>
+  <div class="rules">
+    <div class="rule"><b>一根羽毛，不是树叶</b><span>45° 斜向、两处透明羽枝缺口、一根伸出的小羽轴，16px 仍能识别。</span></div>
+    <div class="rule"><b>实心单色</b><span>只画轮廓和负形，不用渐变、描边、阴影；内部界面与托盘都不带彩色。</span></div>
+    <div class="rule"><b>深墨与托盘统一</b><span>应用图标用 #1D1D1F；窗口内部继续白灰为主，蓝色只留给主按钮和焦点。</span></div>
+  </div>
+
+  <footer>
+    已按蓝底白羽方向写入 <code>build/make_icon.py</code> 并生成 <code>src/pm/assets/icons/</code> 下的多尺寸 .ico。当前默认为深墨底白羽；要换配色可运行 <code>python build\make_icon.py --style white</code> 或 <code>--style blue</code>，再重新构建 exe。
+  </footer>
+</div>
+</body>
+</html>

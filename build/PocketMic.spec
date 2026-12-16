@@ -14,7 +14,7 @@ from PyInstaller.utils.win32 import versioninfo
 ROOT = Path(SPECPATH).resolve().parent
 SRC_ROOT = ROOT / "src"
 APP_ICON_DIR = SRC_ROOT / "pm" / "assets" / "icons"
-APP_ICON = APP_ICON_DIR / "pocketmic-dark.ico"
+APP_ICON = APP_ICON_DIR / "pocketmic.ico"
 VERSION_FILE = SRC_ROOT / "pm" / "VERSION"
 FRIDA_ASSET_DIR = SRC_ROOT / "pm" / "frida_assets"
 DEVICE_PROFILES_DIR = ROOT / "device-profiles"

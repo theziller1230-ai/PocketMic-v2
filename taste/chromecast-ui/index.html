@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · PocketMic · Apple Minimal</title>
+<style>
+  /* The canvas around the pieces, never the pieces themselves. */
+  :root { --canvas: #e9eaee; --canvas-ink: #6e6e73; }
+  /* Apple-minimal values for a tkinter utility: flat fills, no blur, no shadow, no motion. */
+  :root {
+    --taste-ground: #f5f5f7;
+    --taste-card: #ffffff;
+    --taste-ink: #1d1d1f;
+    --taste-ink-soft: #6e6e73;
+    --taste-line: #e5e5ea;
+    --taste-accent: #007aff;
+    --taste-green: #34c759;
+    --taste-gray: #8e8e93;
+    --taste-red: #ff3b30;
+    --taste-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+  }
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · PocketMic · Apple Minimal
+Source:   PocketMic 2.1.4 + Apple HIG light palette and typography, stripped to first principles
+Feels:    bright, flat, essential; Apple whitespace and type, with zero effects to pay for
+Rules:    - Ground #F5F5F7, cards #FFFFFF, 1px #E5E5EA; ink #1D1D1F, soft #6E6E73; radius 8 cards / 6 controls
+          - One accent #007AFF for primary action, links and focus; status green #34C759 / grey #8E8E93 / red #FF3B30
+          - Type: SF Pro stack, 400/600 only; title 24/32 600 -0.02em, body 13/20 400, caption 12/16 400
+          - Spacing on 8px grid: 24 page, 16 card, 16 gap, 8 control; window 720×560, tray 320×220, sidebar 112px
+          - Flat only: 0 blur, 0 shadows, 0 gradients, 0 animation; hover is colour-only and state changes instant
+          - Icons: 24px grid, 1.8px stroke, round caps/joins, currentColor; 16px inline / 18px titlebar / 20px nav; no fills
+Swaps:    SF Pro → Segoe UI / Microsoft YaHei UI on Windows; 600 renders as the bold face already in tkinter
+Avoid:    glass, blur, gradients, shadows, decorative colour, filled or multicolour icons, thick borders, big radii
+-->
+
+<!-- Palette: nine flat colours; everything else is type and space. -->
+<template id="palette" data-name="Palette · neutral surfaces, one blue, three status colours" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 12px/16px var(--taste-sans); }
+    .wrap { padding: 24px; }
+    .strip { display: flex; height: 96px; border-radius: 8px; overflow: hidden; outline: 1px solid var(--taste-line); }
+    .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 18px; margin-top: 20px; }
+    .keys i { display: block; width: 14px; height: 14px; border-radius: 3px; margin-bottom: 7px; outline: 1px solid var(--taste-line); }
+    .hex { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .role { color: var(--taste-ink-soft); margin-top: 2px; }
+  </style>
+  <div class="wrap">
+    <div class="strip">
+      <div style="flex:30;background:var(--taste-card)"></div>
+      <div style="flex:20;background:var(--taste-ground)"></div>
+      <div style="flex:12;background:var(--taste-ink)"></div>
+      <div style="flex:8;background:var(--taste-ink-soft)"></div>
+      <div style="flex:10;background:var(--taste-line)"></div>
+      <div style="flex:8;background:var(--taste-accent)"></div>
+      <div style="flex:4;background:var(--taste-green)"></div>
+      <div style="flex:4;background:var(--taste-gray)"></div>
+      <div style="flex:4;background:var(--taste-red)"></div>
+    </div>
+    <div class="keys">
+      <div><i style="background:var(--taste-card)"></i><div class="hex">#FFFFFF</div><div class="role">card · cards, tray panel</div></div>
+      <div><i style="background:var(--taste-ground)"></i><div class="hex">#F5F5F7</div><div class="role">ground · window, sections</div></div>
+      <div><i style="background:var(--taste-ink)"></i><div class="hex">#1D1D1F</div><div class="role">ink · titles, values</div></div>
+      <div><i style="background:var(--taste-ink-soft)"></i><div class="hex">#6E6E73</div><div class="role">ink soft · labels, captions</div></div>
+      <div><i style="background:var(--taste-line)"></i><div class="hex">#E5E5EA</div><div class="role">line · 1px borders</div></div>
+      <div><i style="background:var(--taste-accent)"></i><div class="hex">#007AFF</div><div class="role">accent · action, links, focus</div></div>
+      <div><i style="background:var(--taste-green)"></i><div class="hex">#34C759</div><div class="role">ok · ready, connected</div></div>
+      <div><i style="background:var(--taste-gray)"></i><div class="hex">#8E8E93</div><div class="role">idle · waiting, stopped</div></div>
+      <div><i style="background:var(--taste-red)"></i><div class="hex">#FF3B30</div><div class="role">fail · real service fault</div></div>
+    </div>
+  </div>
+</template>
+
+<!-- Fonts: SF Pro on Apple hardware; Windows falls back to Segoe UI / YaHei UI. -->
+<template id="fonts" data-name="Fonts · system sans, regular and semibold" data-w="560">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .card { padding: 24px; display: grid; grid-template-columns: auto 1fr; gap: 6px 28px; align-items: end; }
+    .aa { font-size: 108px; line-height: .82; letter-spacing: -0.045em; font-weight: 600; }
+    .set { font-size: 13px; line-height: 20px; color: var(--taste-ink-soft); word-break: break-all; }
+    .weights { grid-column: 1 / -1; margin-top: 20px; border-top: 1px solid var(--taste-line); }
+    .weights div { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--taste-line); font-size: 18px; letter-spacing: -0.02em; }
+    .weights span { font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); letter-spacing: 0; }
+    .name { grid-column: 1 / -1; margin-top: 12px; font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); }
+  </style>
+  <div class="card">
+    <div class="aa">Aa</div>
+    <div class="set">遥控器语音输入 · ABCDEFGHIJKLMNOPQRSTUVWXYZ<br>abcdefghijklmnopqrstuvwxyz 0123456789</div>
+    <div class="weights">
+      <div style="font-weight:400">清楚地看见每一个状态 <span>400 · 正文、说明、输入</span></div>
+      <div style="font-weight:600">清楚地看见每一个状态 <span>600 · 标题、数值、主按钮</span></div>
+    </div>
+    <div class="name">SF Pro Display / SF Pro Text → Windows 回退 Segoe UI / Microsoft YaHei UI；只用 400 与 600</div>
+  </div>
+</template>
+
+<!-- Type scale: every style in use, largest first, at real size. -->
+<template id="type-scale" data-name="Type scale · title to caption" data-w="720">
+  <style>
+    :host { display: block; background: var(--taste-card); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .row { display: grid; grid-template-columns: 1fr 228px; align-items: baseline; gap: 24px; padding: 13px 24px; border-top: 1px solid var(--taste-line); }
+    .row:first-child { border-top: 0; padding-top: 24px; }
+    .row:last-child { padding-bottom: 24px; }
+    .label { font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); font-variant-numeric: tabular-nums; }
+  </style>
+  <div class="row"><span style="font:600 24px/32px var(--taste-sans);letter-spacing:-0.02em">运行状态</span><span class="label">title · 600 · 24/32 · -0.02em</span></div>
+  <div class="row"><span style="font:600 15px/20px var(--taste-sans);letter-spacing:-0.005em">语音设置</span><span class="label">section · 600 · 15/20 · -0.005em</span></div>
+  <div class="row"><span style="font:600 13px/18px var(--taste-sans)">测试语音输入</span><span class="label">control · 600 · 13/18 · 0</span></div>
+  <div class="row"><span style="font:400 13px/20px var(--taste-sans)">CABLE Input (VB-Audio Virtual Cable)</span><span class="label">body · 400 · 13/20 · 0</span></div>
+  <div class="row"><span style="font:400 12px/16px var(--taste-sans)">输出端点 · 录音时限 · 语音来源</span><span class="label">label · 400 · 12/16 · 0</span></div>
+  <div class="row"><span style="font:400 12px/16px var(--taste-sans);color:var(--taste-ink-soft)">语音状态：已就绪 · 上次更新：刚刚</span><span class="label">caption · 400 · 12/16 · 0</span></div>
+</template>
+
+<!-- Signature: the whole main window, flat and quiet. -->
+<template id="signature" data-name="Signature · 主窗口 720×560，平面白卡与四盏灯" data-w="760" data-h="600">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    * { box-sizing: border-box; }
+    button { font-family: var(--taste-sans); }
+    button:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; border-radius: 4px; }
+    .stage { width: 760px; height: 600px; padding: 20px; background: var(--taste-ground); }
+    .win { width: 720px; height: 560px; display: flex; flex-direction: column; overflow: hidden; background: var(--taste-ground); border: 1px solid #d9d9de; border-radius: 8px; }
+    .titlebar { height: 40px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 14px; }
+    .brand { display: flex; align-items: center; gap: 7px; color: var(--taste-ink); }
+    .brand span { font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -0.025em; }
+    .controls { display: flex; gap: 2px; }
+    .icon-btn { width: 28px; height: 26px; border: 0; border-radius: 5px; background: transparent; color: var(--taste-ink-soft); font: 400 15px/1 var(--taste-sans); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .icon-btn:hover { background: #e8e8ed; color: var(--taste-ink); }
+    .icon-btn.close:hover { background: var(--taste-red); color: #fff; }
+    .body { flex: 1; min-height: 0; display: flex; }
+    .sidebar { width: 112px; flex: none; padding: 6px 10px 14px; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid var(--taste-line); }
+    .nav { display: flex; flex-direction: column; gap: 4px; }
+    .nav button { height: 34px; padding: 0 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--taste-ink-soft); font: 400 13px/18px var(--taste-sans); display: flex; align-items: center; gap: 6px; cursor: pointer; text-align: left; white-space: nowrap; }
+    .nav button:hover { background: #ececef; color: var(--taste-ink); }
+    .nav button.active { background: var(--taste-card); border-color: var(--taste-line); color: var(--taste-ink); font-weight: 600; }
+    .nav button.active svg { color: var(--taste-accent); }
+    .nav svg { width: 15px; height: 15px; flex: none; color: var(--taste-ink-soft); }
+    .rail-status { margin-top: auto; padding: 10px 2px 0; border-top: 1px solid var(--taste-line); display: flex; flex-direction: column; gap: 6px; }
+    .rail-line { display: flex; align-items: center; gap: 5px; font-size: 12px; line-height: 16px; color: var(--taste-ink); white-space: nowrap; }
+    .rail-line.sub { color: var(--taste-ink-soft); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--taste-gray); flex: none; }
+    .dot.ok { background: var(--taste-green); }
+    .dot.fail { background: var(--taste-red); }
+    .content { flex: 1; min-width: 0; padding: 4px 24px 12px; display: flex; flex-direction: column; }
+    .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+    h1 { margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em; }
+    .sub { margin: 2px 0 0; font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); }
+    .badge { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 13px; background: #edf7f0; border: 1px solid #bfe3c8; color: #1f7a39; font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+    .badge svg { flex: none; }
+    .card { background: var(--taste-card); border: 1px solid var(--taste-line); border-radius: 8px; padding: 12px 16px; }
+    .lamps { display: grid; grid-template-columns: repeat(4, 1fr); padding: 10px 4px; margin-bottom: 12px; }
+    .lamp { padding: 0 12px; border-left: 1px solid var(--taste-line); display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+    .lamp:first-child { border-left: 0; }
+    .lbl { font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); white-space: nowrap; }
+    .val { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    h2 { margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -0.005em; }
+    .link { border: 0; background: none; padding: 2px 0; color: var(--taste-accent); font: 400 12px/16px var(--taste-sans); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+    .link:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .link svg { flex: none; }
+    .link.muted { color: var(--taste-ink-soft); }
+    .link.muted:hover { color: var(--taste-ink); }
+    .device { margin-bottom: 12px; }
+    .device-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+    .device-name { font-size: 13px; line-height: 20px; font-weight: 600; }
+    .battery { display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); font-variant-numeric: tabular-nums; }
+    .bar { display: block; width: 54px; height: 6px; border-radius: 3px; background: #ececef; overflow: hidden; }
+    .bar span { display: block; height: 100%; background: var(--taste-green); border-radius: 3px; }
+    .voice { margin-bottom: 10px; }
+    .seg { display: inline-flex; align-items: center; padding: 2px; background: #e9e9eb; border-radius: 8px; }
+    .seg button { height: 24px; padding: 0 10px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--taste-ink); font: 400 12px/16px var(--taste-sans); cursor: pointer; white-space: nowrap; }
+    .seg button:hover { background: rgba(255,255,255,.5); }
+    .seg button.on { background: var(--taste-card); border-color: #d9d9de; color: var(--taste-ink); font-weight: 600; }
+    .field-row { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+    .field-row label { width: 60px; flex: none; font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); }
+    .select { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--taste-line); border-radius: 6px; background: var(--taste-card); color: var(--taste-ink); font: 400 13px/18px var(--taste-sans); display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; text-align: left; }
+    .select:hover { border-color: #c7c7cc; }
+    .select span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .select.short { flex: none; width: 132px; }
+    .chev-down { color: var(--taste-ink-soft); width: 12px; height: 12px; flex: none; }
+    .voice-foot { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+    .btn { height: 32px; padding: 0 14px; border: 1px solid var(--taste-accent); border-radius: 6px; background: var(--taste-accent); color: #fff; font: 600 13px/18px var(--taste-sans); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .btn svg { flex: none; }
+    .btn:hover { background: #0071e3; border-color: #0071e3; }
+    .btn:active { background: #0066d6; border-color: #0066d6; }
+    .voice-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); }
+    .page-foot { margin-top: auto; display: flex; align-items: center; justify-content: flex-end; gap: 18px; padding-top: 4px; }
+    .page-foot .link { font-size: 12px; line-height: 16px; }
+  </style>
+  <div class="stage">
+    <div class="win" role="img" aria-label="PocketMic 平面版主窗口：720×560，白卡、四盏绿灯、设备电量 86%、分段语音来源、蓝色测试语音按钮">
+      <div class="titlebar">
+        <div class="brand">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20.5 3.5C14 4.2 8.6 8.2 6.2 14.2L4 20l5.8-2.2c6-2.4 10-7.8 10.7-14.3Z"/>
+            <path d="M6.2 14.2 14 6.4"/><path d="M9.6 10.8 7.8 15.2"/><path d="M12.8 7.6 11.4 12.2"/>
+          </svg>
+          <span>PocketMic</span>
+        </div>
+        <div class="controls">
+          <button class="icon-btn" type="button" aria-label="最小化"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+          <button class="icon-btn close" type="button" aria-label="关闭"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+      </div>
+      <div class="body">
+        <aside class="sidebar">
+          <nav class="nav" aria-label="主导航">
+            <button class="active" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="2"/><circle cx="17" cy="7" r="2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>
+              状态
+            </button>
+            <button type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="4"/><circle cx="12" cy="8" r="1.4"/><path d="M12 12v4"/></svg>
+              按键映射
+            </button>
+          </nav>
+          <div class="rail-status">
+            <div class="rail-line"><i class="dot ok"></i><span>蓝牙已连接</span></div>
+            <div class="rail-line sub"><i class="dot ok"></i><span>语音就绪</span></div>
+          </div>
+        </aside>
+        <main class="content">
+          <header class="head">
+            <div>
+              <h1>运行状态</h1>
+              <p class="sub">谷歌 Chromecast 遥控器 → Windows 语音输入</p>
+            </div>
+            <span class="badge"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>全部正常</span>
+          </header>
+          <section class="card lamps" aria-label="四灯状态">
+            <div class="lamp"><span class="lbl">蓝牙</span><span class="val"><i class="dot ok"></i>正常</span></div>
+            <div class="lamp"><span class="lbl">语音链路</span><span class="val"><i class="dot ok"></i>正常</span></div>
+            <div class="lamp"><span class="lbl">按键服务</span><span class="val"><i class="dot ok"></i>正常</span></div>
+            <div class="lamp"><span class="lbl">豆包注入</span><span class="val"><i class="dot ok"></i>正常</span></div>
+          </section>
+          <section class="card device" aria-label="设备">
+            <div class="card-head">
+              <h2>设备</h2>
+              <button class="link" type="button"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>重新连接</button>
+            </div>
+            <div class="device-row">
+              <span class="device-name">Chromecast Remote</span>
+              <span class="battery"><span>86%</span><span class="bar"><span style="width:86%"></span></span></span>
+            </div>
+          </section>
+          <section class="card voice" aria-label="语音设置">
+            <div class="card-head">
+              <h2>语音设置</h2>
+              <div class="seg" role="group" aria-label="语音来源">
+                <button class="on" type="button">遥控器</button>
+                <button type="button">内置麦克风</button>
+              </div>
+            </div>
+            <div class="field-row">
+              <label>输出端点</label>
+              <button class="select" type="button"><span>CABLE Input (VB-Audio Virtual Cable)</span><svg class="chev-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+            </div>
+            <div class="field-row">
+              <label>录音时限</label>
+              <button class="select short" type="button"><span>60 秒</span><svg class="chev-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+            </div>
+            <div class="voice-foot">
+              <button class="btn" type="button">测试语音输入</button>
+              <span class="voice-status"><i class="dot ok"></i>语音状态：已就绪</span>
+            </div>
+          </section>
+          <footer class="page-foot">
+            <button class="link muted" type="button">查看日志</button>
+            <button class="link muted" type="button">退出程序</button>
+          </footer>
+        </main>
+      </div>
+    </div>
+  </div>
+</template>
+
+<!-- Component: four lamps, three honest states. -->
+<template id="four-lamps" data-name="Component · 四盏灯：全部正常 / 待命 / 服务故障" data-w="720">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .wrap { padding: 20px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .panel { background: var(--taste-card); border: 1px solid var(--taste-line); border-radius: 8px; padding: 12px 14px; }
+    .title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+    .sbadge { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; border-radius: 12px; font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+    .sbadge svg { flex: none; }
+    .sbadge.ok { background: #edf7f0; border: 1px solid #bfe3c8; color: #1f7a39; }
+    .sbadge.idle { background: var(--taste-ground); border: 1px solid var(--taste-line); color: var(--taste-ink-soft); }
+    .sbadge.fail { background: #fdecec; border: 1px solid #f4c2c4; color: #b4232a; }
+    .note { font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); }
+    .row { display: flex; align-items: center; gap: 7px; height: 22px; font-size: 12px; line-height: 16px; }
+    .row .name { width: 52px; flex: none; color: var(--taste-ink-soft); }
+    .row .state { font-weight: 600; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--taste-gray); flex: none; }
+    .dot.ok { background: var(--taste-green); }
+    .dot.fail { background: var(--taste-red); }
+  </style>
+  <div class="wrap">
+    <div class="panel">
+      <div class="title"><span class="sbadge ok"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>全部正常</span><span class="note">设备已连接</span></div>
+      <div class="row"><span class="name">蓝牙</span><i class="dot ok"></i><span class="state">正常</span></div>
+      <div class="row"><span class="name">语音链路</span><i class="dot ok"></i><span class="state">正常</span></div>
+      <div class="row"><span class="name">按键服务</span><i class="dot ok"></i><span class="state">正常</span></div>
+      <div class="row"><span class="name">豆包注入</span><i class="dot ok"></i><span class="state">正常</span></div>
+    </div>
+    <div class="panel">
+      <div class="title"><span class="sbadge idle">未连接</span><span class="note">遥控器未连接</span></div>
+      <div class="row"><span class="name">蓝牙</span><i class="dot"></i><span class="state">未连接</span></div>
+      <div class="row"><span class="name">语音链路</span><i class="dot"></i><span class="state">待命</span></div>
+      <div class="row"><span class="name">按键服务</span><i class="dot"></i><span class="state">未连接</span></div>
+      <div class="row"><span class="name">豆包注入</span><i class="dot"></i><span class="state">待命</span></div>
+    </div>
+    <div class="panel">
+      <div class="title"><span class="sbadge fail">1 项故障</span><span class="note">红灯只留给真失败</span></div>
+      <div class="row"><span class="name">蓝牙</span><i class="dot ok"></i><span class="state">正常</span></div>
+      <div class="row"><span class="name">语音链路</span><i class="dot fail"></i><span class="state">故障</span></div>
+      <div class="row"><span class="name">按键服务</span><i class="dot ok"></i><span class="state">正常</span></div>
+      <div class="row"><span class="name">豆包注入</span><i class="dot"></i><span class="state">待命</span></div>
+    </div>
+  </div>
+</template>
+
+<!-- Component: flat buttons and links, every state. -->
+<template id="actions" data-name="Component · 按钮与链接：默认、悬停、按下、焦点、禁用" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-card); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .wrap { padding: 20px; }
+    .grid { display: grid; grid-template-columns: 86px repeat(5, auto); gap: 14px 12px; align-items: center; justify-content: start; }
+    .label { font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); }
+    button { font-family: var(--taste-sans); }
+    button:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; border-radius: 4px; }
+    .primary { height: 32px; padding: 0 14px; border: 1px solid var(--taste-accent); border-radius: 6px; background: var(--taste-accent); color: #fff; font: 600 13px/18px var(--taste-sans); cursor: pointer; }
+    .primary.hover, .primary:hover { background: #0071e3; border-color: #0071e3; }
+    .primary.press, .primary:active { background: #0066d6; border-color: #0066d6; }
+    .primary.focus, .primary:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    .secondary { height: 32px; padding: 0 14px; border: 1px solid var(--taste-line); border-radius: 6px; background: var(--taste-card); color: var(--taste-ink); font: 400 13px/18px var(--taste-sans); cursor: pointer; }
+    .secondary.hover, .secondary:hover { background: var(--taste-ground); border-color: #c7c7cc; }
+    .secondary.press, .secondary:active { background: #ececef; }
+    .secondary.focus, .secondary:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    .link { height: 26px; padding: 0 4px; border: 0; border-radius: 4px; background: none; color: var(--taste-accent); font: 400 13px/18px var(--taste-sans); cursor: pointer; }
+    .link.hover, .link:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .link.press, .link:active { opacity: .6; }
+    .link.focus, .link:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    .disabled { opacity: .4; cursor: default; pointer-events: none; }
+  </style>
+  <div class="wrap">
+    <div class="grid">
+      <span class="label">主按钮</span>
+      <button class="primary" type="button">默认</button>
+      <button class="primary hover" type="button">悬停</button>
+      <button class="primary press" type="button">按下</button>
+      <button class="primary focus" type="button">焦点</button>
+      <button class="primary disabled" type="button" disabled>禁用</button>
+      <span class="label">次按钮</span>
+      <button class="secondary" type="button">默认</button>
+      <button class="secondary hover" type="button">悬停</button>
+      <button class="secondary press" type="button">按下</button>
+      <button class="secondary focus" type="button">焦点</button>
+      <button class="secondary disabled" type="button" disabled>禁用</button>
+      <span class="label">文字链接</span>
+      <button class="link" type="button">默认</button>
+      <button class="link hover" type="button">悬停</button>
+      <button class="link press" type="button">按下</button>
+      <button class="link focus" type="button">焦点</button>
+      <button class="link disabled" type="button" disabled>禁用</button>
+    </div>
+  </div>
+</template>
+
+<!-- Component: segmented control and select field, flat. -->
+<template id="controls" data-name="Component · 分段控件与下拉字段：选中、悬停、焦点、禁用" data-w="700">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .wrap { padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+    .row { display: flex; align-items: center; gap: 12px; }
+    .label { width: 56px; flex: none; font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); }
+    .seg { display: inline-flex; align-items: center; padding: 2px; background: #e9e9eb; border-radius: 8px; }
+    .seg button { height: 26px; padding: 0 9px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--taste-ink); font: 400 12px/16px var(--taste-sans); cursor: pointer; white-space: nowrap; }
+    .seg button:hover { background: rgba(255,255,255,.5); }
+    .seg button.on { background: var(--taste-card); border-color: #d9d9de; color: var(--taste-ink); font-weight: 600; }
+    .seg button:focus-visible, .seg button.focus { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    .seg.disabled { opacity: .4; pointer-events: none; }
+    .select { width: 300px; height: 32px; padding: 0 10px; border: 1px solid var(--taste-line); border-radius: 6px; background: var(--taste-card); color: var(--taste-ink); font: 400 13px/18px var(--taste-sans); display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; }
+    .select span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .select.short { width: 120px; }
+    .select.hover, .select:hover { border-color: #c7c7cc; }
+    .select.focus, .select:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    .select.disabled { opacity: .4; cursor: default; pointer-events: none; }
+    .chev { width: 12px; height: 12px; color: var(--taste-ink-soft); flex: none; }
+  </style>
+  <div class="wrap">
+    <div class="row">
+      <span class="label">分段控件</span>
+      <div class="seg" role="group" aria-label="语音来源">
+        <button class="on" type="button">遥控器</button>
+        <button type="button">内置麦克风</button>
+      </div>
+      <div class="seg" role="group" aria-label="语音来源">
+        <button type="button">遥控器</button>
+        <button class="on" type="button">内置麦克风</button>
+      </div>
+      <div class="seg disabled" role="group" aria-label="语音来源（禁用）">
+        <button class="on" type="button" disabled>遥控器</button>
+        <button type="button" disabled>内置麦克风</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="label">下拉字段</span>
+      <button class="select" type="button"><span>CABLE Input (VB-Audio Virtual Cable)</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <button class="select hover short" type="button"><span>60 秒</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <button class="select focus short" type="button"><span>录音时限</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    </div>
+  </div>
+</template>
+
+<!-- Component: the icon set, drawn on one 24px grid. -->
+<template id="icons" data-name="Component · 线性图标：24px 网格、1.8px 圆头描边" data-w="560">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .wrap { padding: 20px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .tile { height: 82px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; background: var(--taste-card); border: 1px solid var(--taste-line); border-radius: 8px; }
+    .tile span { font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); }
+    .ic { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .tile.on .ic { color: var(--taste-accent); }
+  </style>
+  <div class="wrap">
+    <div class="tile">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5C14 4.2 8.6 8.2 6.2 14.2L4 20l5.8-2.2c6-2.4 10-7.8 10.7-14.3Z"/><path d="M6.2 14.2 14 6.4"/><path d="M9.6 10.8 7.8 15.2"/><path d="M12.8 7.6 11.4 12.2"/></svg>
+      <span>品牌 · 羽毛</span>
+    </div>
+    <div class="tile on">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="7" r="2"/><circle cx="17" cy="7" r="2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>
+      <span>状态 · 四灯</span>
+    </div>
+    <div class="tile">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="4"/><circle cx="12" cy="7.5" r="1.2"/><path d="M12 11.5v6"/></svg>
+      <span>按键映射</span>
+    </div>
+    <div class="tile">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+      <span>重新连接 / 刷新</span>
+    </div>
+    <div class="tile">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      <span>下拉</span>
+    </div>
+    <div class="tile">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>
+      <span>就绪</span>
+    </div>
+    <div class="tile">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V7a3 3 0 0 0-3-3Z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+      <span>语音输入</span>
+    </div>
+    <div class="tile">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+      <span>最小化</span>
+    </div>
+    <div class="tile">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      <span>关闭</span>
+    </div>
+  </div>
+</template>
+
+<!-- Component: read-only key mapping table, enough rows to prove the rhythm. -->
+<template id="keymap" data-name="Component · 按键映射只读表：两列行与发丝分隔" data-w="560">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .wrap { padding: 20px; }
+    .card { background: var(--taste-card); border: 1px solid var(--taste-line); border-radius: 8px; padding: 12px 16px; }
+    .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+    h3 { margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -0.005em; }
+    .note { font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); }
+    .table { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; }
+    .th { font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); padding: 6px 2px 8px; border-bottom: 1px solid var(--taste-line); }
+    .th:last-child { text-align: right; }
+    .key, .action { height: 28px; display: flex; align-items: center; border-bottom: 1px solid var(--taste-line); font-size: 13px; line-height: 18px; }
+    .key { font-weight: 600; padding-left: 2px; }
+    .action { justify-content: flex-end; padding-right: 2px; }
+    .last { border-bottom: 0; }
+  </style>
+  <div class="wrap">
+    <div class="card">
+      <div class="head"><h3>按键映射</h3><span class="note">只读 · 当前配置</span></div>
+      <div class="table">
+        <div class="th">遥控器按键</div><div class="th">映射动作</div>
+        <div class="key">语音 / Assistant</div><div class="action">按住说话</div>
+        <div class="key">上键</div><div class="action">鼠标滚轮向上</div>
+        <div class="key">下键</div><div class="action">鼠标滚轮向下</div>
+        <div class="key">确定键</div><div class="action">回车</div>
+        <div class="key">主页键</div><div class="action">显示桌面</div>
+        <div class="key last">YouTube</div><div class="action last">Ctrl+C</div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<!-- Application: tray quick panel, 320×220, flat. -->
+<template id="tray-panel" data-name="Application · 托盘快览面板 320×220" data-w="340" data-h="240">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    * { box-sizing: border-box; }
+    button { font-family: var(--taste-sans); }
+    button:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; border-radius: 4px; }
+    .stage { width: 340px; height: 240px; padding: 10px; background: var(--taste-ground); }
+    .panel { width: 320px; height: 220px; padding: 14px; display: flex; flex-direction: column; background: var(--taste-card); border: 1px solid #d9d9de; border-radius: 8px; }
+    .top { display: flex; align-items: center; gap: 6px; height: 24px; }
+    .feather { flex: none; }
+    .brand { font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: -0.015em; }
+    .badge { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 12px; border: 1px solid #bfe3c8; background: #edf7f0; color: #1f7a39; font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+    .badge svg { flex: none; }
+    .refresh { width: 24px; height: 24px; border: 0; border-radius: 5px; background: transparent; color: var(--taste-ink-soft); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .refresh:hover { background: var(--taste-ground); color: var(--taste-ink); }
+    .lamps { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px; margin-top: 8px; }
+    .lamp { display: flex; align-items: center; gap: 5px; height: 18px; font-size: 12px; line-height: 16px; white-space: nowrap; }
+    .lamp .name { color: var(--taste-ink-soft); width: 48px; flex: none; }
+    .lamp .state { font-weight: 600; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--taste-gray); flex: none; }
+    .dot.ok { background: var(--taste-green); }
+    .device { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--taste-line); height: 30px; }
+    .device-name { font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .battery { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); font-variant-numeric: tabular-nums; flex: none; }
+    .bar { display: block; width: 40px; height: 5px; border-radius: 3px; background: #ececef; overflow: hidden; }
+    .bar span { display: block; height: 100%; background: var(--taste-green); border-radius: 3px; }
+    .seg { display: inline-flex; align-items: center; margin-top: 7px; padding: 2px; background: #e9e9eb; border-radius: 8px; align-self: flex-start; }
+    .seg button { height: 24px; padding: 0 9px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--taste-ink); font: 400 12px/16px var(--taste-sans); cursor: pointer; }
+    .seg button:hover { background: rgba(255,255,255,.5); }
+    .seg button.on { background: var(--taste-card); border-color: #d9d9de; color: var(--taste-ink); font-weight: 600; }
+    .foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .btn { height: 28px; padding: 0 10px; border: 1px solid var(--taste-accent); border-radius: 6px; background: var(--taste-accent); color: #fff; font: 600 12px/16px var(--taste-sans); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+    .btn svg { flex: none; }
+    .btn:hover { background: #0071e3; border-color: #0071e3; }
+    .btn:active { background: #0066d6; border-color: #0066d6; }
+    .links { display: flex; align-items: center; gap: 12px; }
+    .link { border: 0; background: none; padding: 2px 0; color: var(--taste-accent); font: 400 12px/16px var(--taste-sans); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+    .link:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .link svg { flex: none; }
+    .link.muted { color: var(--taste-ink-soft); }
+    .link.muted:hover { color: var(--taste-ink); }
+  </style>
+  <div class="stage">
+    <div class="panel" role="img" aria-label="托盘快览面板：全部正常，设备电量 86%，语音来源遥控器，底部测试语音、打开主窗口和退出">
+      <div class="top">
+        <svg class="feather" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20.5 3.5C14 4.2 8.6 8.2 6.2 14.2L4 20l5.8-2.2c6-2.4 10-7.8 10.7-14.3Z"/>
+          <path d="M6.2 14.2 14 6.4"/><path d="M9.6 10.8 7.8 15.2"/>
+        </svg>
+        <span class="brand">PocketMic</span>
+        <span class="badge"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>全部正常</span>
+        <button class="refresh" type="button" aria-label="刷新">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+        </button>
+      </div>
+      <div class="lamps">
+        <div class="lamp"><span class="name">蓝牙</span><i class="dot ok"></i><span class="state">正常</span></div>
+        <div class="lamp"><span class="name">语音链路</span><i class="dot ok"></i><span class="state">正常</span></div>
+        <div class="lamp"><span class="name">按键服务</span><i class="dot ok"></i><span class="state">正常</span></div>
+        <div class="lamp"><span class="name">豆包注入</span><i class="dot ok"></i><span class="state">正常</span></div>
+      </div>
+      <div class="device">
+        <span class="device-name">Chromecast Remote</span>
+        <span class="battery"><span>86%</span><span class="bar"><span style="width:86%"></span></span></span>
+      </div>
+      <div class="seg" role="group" aria-label="语音来源">
+        <button class="on" type="button">遥控器</button>
+        <button type="button">内置麦克风</button>
+      </div>
+      <div class="foot">
+        <button class="btn" type="button">测试语音</button>
+        <div class="links">
+          <button class="link" type="button">打开主窗口</button>
+          <button class="link muted" type="button">退出</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+</body>
+</html>

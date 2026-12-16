@@ -27,14 +27,19 @@ WM_LBUTTONDBLCLK = 0x0203
 WM_RBUTTONUP = 0x0205
 WM_APP = 0x8000
 WM_TRAY_CALLBACK = WM_APP + 1
+WM_SET_TOOLTIP = WM_APP + 2
+WM_SHOW_NOTIFICATION = WM_APP + 3
 
 NIM_ADD = 0x00000000
+NIM_MODIFY = 0x00000001
 NIM_DELETE = 0x00000002
 NIM_SETVERSION = 0x00000004
 NOTIFYICON_VERSION_4 = 4
 NIF_MESSAGE = 0x00000001
 NIF_ICON = 0x00000002
 NIF_TIP = 0x00000004
+NIF_INFO = 0x00000010
+NIIF_INFO = 0x00000001
 
 MF_STRING = 0x00000000
 MF_SEPARATOR = 0x00000800
@@ -145,6 +150,7 @@ class BridgeTray:
         self._nid: NOTIFYICONDATAW | None = None
         self._owned_icons: list[int] = []
         self._user32 = None
+        self._notification: tuple[str, str] | None = None
 
     @property
     def startup_error(self) -> str:
@@ -183,6 +189,31 @@ class BridgeTray:
         if stopped:
             self._thread = None
         return stopped
+
+    def set_tooltip(self, tooltip: str) -> None:
+        """Update the notification-area tooltip without extra polling."""
+
+        text = str(tooltip or "")[:127]
+        if not text or text == self._tooltip:
+            return
+        self._tooltip = text
+        hwnd, user32 = self._hwnd, self._user32
+        if hwnd and user32 is not None:
+            try:
+                user32.PostMessageW(hwnd, WM_SET_TOOLTIP, 0, 0)
+            except Exception:  # noqa: BLE001
+                pass
+
+    def notify(self, title: str, message: str) -> None:
+        """Show one notification-area balloon (used for low battery)."""
+
+        self._notification = (str(title)[:63], str(message)[:255])
+        hwnd, user32 = self._hwnd, self._user32
+        if hwnd and user32 is not None:
+            try:
+                user32.PostMessageW(hwnd, WM_SHOW_NOTIFICATION, 0, 0)
+            except Exception:  # noqa: BLE001
+                pass
 
     def _report(self, message: str) -> None:
         try:
@@ -345,6 +376,12 @@ class BridgeTray:
                 if event_code in {WM_RBUTTONUP, WM_CONTEXTMENU}:
                     self._show_menu(user32, hwnd)
                     return 0
+            if message == WM_SET_TOOLTIP:
+                self._update_tooltip(shell32)
+                return 0
+            if message == WM_SHOW_NOTIFICATION:
+                self._show_notification(shell32)
+                return 0
             if taskbar_created and message == taskbar_created:
                 if self._show_icon:
                     self._add_icon(user32, shell32, hwnd)
@@ -508,6 +545,33 @@ class BridgeTray:
             raise ctypes.WinError(ctypes.get_last_error())
         self._nid.uTimeoutOrVersion = NOTIFYICON_VERSION_4
         shell32.Shell_NotifyIconW(NIM_SETVERSION, ctypes.byref(self._nid))
+
+    def _update_tooltip(self, shell32) -> None:
+        nid = self._nid
+        if nid is None:
+            return
+        old_flags = nid.uFlags
+        nid.uFlags = NIF_TIP
+        nid.szTip = self._tooltip
+        shell32.Shell_NotifyIconW(NIM_MODIFY, ctypes.byref(nid))
+        nid.uFlags = old_flags
+
+    def _show_notification(self, shell32) -> None:
+        nid = self._nid
+        payload = self._notification
+        if nid is None or not payload:
+            return
+        title, message = payload
+        old_flags = nid.uFlags
+        old_timeout = nid.uTimeoutOrVersion
+        nid.uFlags = NIF_INFO
+        nid.szInfoTitle = title
+        nid.szInfo = message
+        nid.dwInfoFlags = NIIF_INFO
+        nid.uTimeoutOrVersion = 10000
+        shell32.Shell_NotifyIconW(NIM_MODIFY, ctypes.byref(nid))
+        nid.uFlags = old_flags
+        nid.uTimeoutOrVersion = old_timeout
 
     def _remove_icon(self, shell32) -> None:
         if self._nid is not None:

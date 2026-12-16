@@ -71,10 +71,11 @@ class Shell:
         self._pending_panel = threading.Event()
         self._pending_quit = threading.Event()
         self._service_restarting = False
+        self._low_battery_warned = False
 
         self.window = None
         try:
-            icon = self._tray_icon_path()
+            icon = self._app_icon_path() or self._tray_icon_path()
             if icon:
                 self.root.iconbitmap(default=icon)
         except Exception:  # noqa: BLE001 - 图标失败不影响启动
@@ -103,16 +104,21 @@ class Shell:
         except Exception:  # noqa: BLE001
             return False
 
-    def _tray_icon_path(self) -> Optional[str]:
-        """深色任务栏用浅色羽毛、浅色任务栏用深色羽毛（否则黑图标看不清）。"""
+    def _app_icon_path(self) -> Optional[str]:
+        """彩色应用图标（窗口/任务栏）；托盘仍用单色羽毛。"""
 
-        names = (
-            ("pocketmic-dark.ico", "pocketmic-light.ico")
-            if self._taskbar_uses_light_theme()
-            else ("pocketmic-light.ico", "pocketmic-dark.ico")
-        )
         for candidate in resources._app_icon_directory_candidates():
-            for name in (*names, "pocketmic.ico", "remote-mic.ico"):
+            icon = candidate / "pocketmic.ico"
+            if icon.is_file():
+                return str(icon)
+        return None
+
+    def _tray_icon_path(self) -> Optional[str]:
+        """托盘与窗口/任务栏使用同一应用图标（当前为深墨底白羽）。"""
+
+        for candidate in resources._app_icon_directory_candidates():
+            for name in ("pocketmic.ico", "pocketmic-ink.ico",
+                         "pocketmic-white.ico", "pocketmic-dark.ico"):
                 icon = candidate / name
                 if icon.is_file():
                     return str(icon)
@@ -173,7 +179,7 @@ class Shell:
 
             self.window = MainWindow(self)
             try:
-                icon = self._tray_icon_path()
+                icon = self._app_icon_path() or self._tray_icon_path()
                 if icon:
                     self.window.iconbitmap(icon)
             except Exception:  # noqa: BLE001
@@ -333,10 +339,39 @@ class Shell:
             self.set_message(f"读取状态失败：{type(exc).__name__}", 5.0)
             return
         self._notify_switch_ready()
+        self._refresh_tray_presence()
         if self.window is not None:
             self.window.render(self.snapshot, self.message_text())
         if self._panel is not None and self._panel.is_visible():
             self._panel.render(self.snapshot, self.message_text())
+
+    def _refresh_tray_presence(self) -> None:
+        """托盘悬停提示与低电量提醒；复用现有快照，不新增定时器或线程。"""
+
+        snapshot = self.snapshot
+        tray = self._tray
+        if tray is not None:
+            parts = ["PocketMic 遥控器", snapshot.summary]
+            if snapshot.battery is not None:
+                parts.append(f"电量 {snapshot.battery}%")
+            try:
+                tray.set_tooltip(" · ".join(parts))
+            except Exception:  # noqa: BLE001
+                pass
+        battery = snapshot.battery
+        if battery is not None and battery <= 20:
+            if not self._low_battery_warned:
+                self._low_battery_warned = True
+                if tray is not None:
+                    try:
+                        tray.notify(
+                            "PocketMic 电量低",
+                            f"遥控器剩余电量 {battery}%，请及时充电。",
+                        )
+                    except Exception:  # noqa: BLE001
+                        pass
+        elif battery is None or battery > 25:
+            self._low_battery_warned = False
 
     def _consume_show_request(self) -> None:
         """另一个实例（用户再次双击 exe）写了"显示窗口"请求 → 弹出主窗口。"""

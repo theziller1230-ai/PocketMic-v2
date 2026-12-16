@@ -1,8 +1,6 @@
 """Compact tray popup: battery, four lamps and voice source.
 
-This is a glanceable strip, not a miniature main window. It is created lazily
-on the first tray click; a user who never opens the full window pays only for
-this small Toplevel.
+Apple-minimal flat panel (320×220): created lazily on first tray click.
 """
 
 from __future__ import annotations
@@ -14,7 +12,10 @@ from typing import TYPE_CHECKING, Optional
 
 from . import theme, win32
 from .state import Snapshot
-from .widgets import FeatherMark, Link, Pill, draw_round_rect, label, lamp_color
+from .widgets import (
+    FeatherMark, GlyphButton, LampDot, Link, RoundButton,
+    badge_colors, draw_round_rect, label, lamp_color,
+)
 
 if TYPE_CHECKING:  # pragma: no cover
     from .app import Shell
@@ -35,8 +36,8 @@ class TrayPanel(tk.Toplevel):
         self._watch_job = None
         self._ignore_until = 0.0
         self._got_focus = False
-        self._source_pills: dict[str, Pill] = {}
-        self._lamps: dict[str, tuple[tk.Label, tk.Label]] = {}
+        self._source_pills: dict[str, RoundButton] = {}
+        self._lamps: dict[str, tuple[LampDot, tk.Label]] = {}
         self._build()
         self.bind("<Escape>", lambda _e: self.hide())
         self.bind("<FocusIn>", self._on_focus_in)
@@ -48,53 +49,52 @@ class TrayPanel(tk.Toplevel):
         body = tk.Frame(outer, bg=theme.CARD)
         body.pack(fill="both", expand=True, padx=1, pady=1)
         inner = tk.Frame(body, bg=theme.CARD)
-        inner.pack(fill="both", expand=True, padx=PANEL_PAD, pady=11)
+        inner.pack(fill="both", expand=True, padx=PANEL_PAD, pady=10)
 
         header = tk.Frame(inner, bg=theme.CARD)
         header.pack(fill="x")
-        FeatherMark(header, size=16, bg=theme.CARD).pack(side="left", padx=(0, 6))
-        label(header, "PocketMic", font=theme.FONT_BRAND).pack(side="left")
-        self.badge = Pill(header, "状态未知", bg=theme.STATUS_IDLE, fg="#FFFFFF",
-                          font=(theme.FONT_FAMILY, -11), padx=6, pady=1)
+        FeatherMark(header, size=18, bg=theme.CARD).pack(side="left", padx=(0, 6))
+        label(header, "PocketMic", font=theme.FONT_TRAY_BRAND).pack(side="left")
+        self.badge = RoundButton(
+            header, "状态未知", bg=theme.BG, fg=theme.MUTED, border=theme.BORDER,
+            font=theme.FONT_SMALL_BOLD, padx=8, pady=3, radius=12,
+        )
         self.badge.pack(side="left", padx=(8, 0))
-        Link(header, "↻", command=self.shell.restart_service).pack(side="right")
+        GlyphButton(header, "refresh", command=self.shell.restart_service,
+                    bg=theme.CARD, size=24).pack(side="right")
 
-        self._divider(inner, (9, 7))
-
-        # 2×2 灯，而不是四行：一行一个太像主窗口的缩小版。
+        # 2×2 lamps
         status = tk.Frame(inner, bg=theme.CARD)
-        status.pack(fill="x")
+        status.pack(fill="x", pady=(8, 0))
         status.grid_columnconfigure(0, weight=1, uniform="lamp")
         status.grid_columnconfigure(1, weight=1, uniform="lamp")
         for index, (key, name) in enumerate((
             ("bluetooth", "蓝牙"),
-            ("voice", "语音"),
-            ("keys", "按键"),
-            ("doubao", "豆包"),
+            ("voice", "语音链路"),
+            ("keys", "按键服务"),
+            ("doubao", "豆包注入"),
         )):
             cell = tk.Frame(status, bg=theme.CARD)
             cell.grid(row=index // 2, column=index % 2, sticky="ew",
-                      padx=(0 if index % 2 == 0 else 9, 0), pady=2)
-            dot = label(cell, "◆", font=(theme.FONT_FAMILY, -14), fg=theme.STATUS_IDLE)
-            dot.pack(side="left", padx=(1, 7))
-            label(cell, name, font=(theme.FONT_FAMILY, -11), fg=theme.MUTED).pack(side="left")
-            state = label(cell, "—", font=(theme.FONT_FAMILY, -11), anchor="e")
-            state.pack(side="right")
+                      padx=(0 if index % 2 == 0 else 12, 0), pady=2)
+            label(cell, name, font=theme.FONT_SMALL, fg=theme.MUTED).pack(side="left")
+            dot = LampDot(cell, outer_bg=theme.CARD, size=7)
+            dot.pack(side="left", padx=(6, 5))
+            state = label(cell, "—", font=theme.FONT_SMALL_BOLD)
+            state.pack(side="left")
             self._lamps[key] = (dot, state)
 
-        self._divider(inner, (9, 7))
+        tk.Frame(inner, height=1, bg=theme.BORDER).pack(fill="x", pady=(8, 0))
 
         device = tk.Frame(inner, bg=theme.CARD)
-        device.pack(fill="x")
-        self.device_name = label(device, "未选择遥控器",
-                                 font=(theme.FONT_FAMILY, -12, "bold"))
+        device.pack(fill="x", pady=(8, 0))
+        self.device_name = label(device, "未选择遥控器", font=theme.FONT_SMALL_BOLD)
         self.device_name.pack(side="left")
-        self.battery_text = label(device, "", font=(theme.FONT_FAMILY, -11),
-                                  fg=theme.MUTED)
-        self.battery_text.pack(side="right")
-        self.battery_bar = tk.Canvas(device, width=34, height=6, bg=theme.CARD,
+        self.battery_bar = tk.Canvas(device, width=40, height=6, bg=theme.CARD,
                                      highlightthickness=0, bd=0)
-        self.battery_bar.pack(side="right", padx=(0, 5))
+        self.battery_bar.pack(side="right")
+        self.battery_text = label(device, "", font=theme.FONT_SMALL, fg=theme.MUTED)
+        self.battery_text.pack(side="right", padx=(0, 6))
 
         source = tk.Frame(inner, bg=theme.CARD)
         source.pack(fill="x", pady=(7, 0))
@@ -103,28 +103,36 @@ class TrayPanel(tk.Toplevel):
         self._rebuild_sources()
 
         footer = tk.Frame(inner, bg=theme.CARD)
-        footer.pack(fill="x", pady=(9, 0))
-        Link(footer, "主窗口", command=self._open_main).pack(side="left")
-        Link(footer, "退出", command=self.shell.quit).pack(side="right")
-
-    @staticmethod
-    def _divider(parent, pady) -> None:
-        line = tk.Frame(parent, height=1, bg=theme.DIVIDER, bd=0, highlightthickness=0)
-        line.pack(fill="x", pady=pady)
+        footer.pack(fill="x", pady=(8, 0))
+        RoundButton(
+            footer, "测试语音", command=self.shell.test_voice,
+            bg=theme.ACCENT, fg=theme.ACCENT_TEXT, border=theme.ACCENT,
+            font=theme.FONT_SMALL_BOLD, padx=10, pady=5, radius=6,
+        ).pack(side="left")
+        links = tk.Frame(footer, bg=theme.CARD)
+        links.pack(side="right")
+        Link(links, "退出", command=self.shell.quit, bg=theme.CARD,
+             fg=theme.MUTED).pack(side="right")
+        Link(links, "打开主窗口", command=self._open_main, bg=theme.CARD,
+             fg=theme.ACCENT).pack(side="right", padx=(0, 12))
 
     def _rebuild_sources(self) -> None:
         for child in self._source_host.winfo_children():
             child.destroy()
         self._source_pills = {}
+        track = tk.Frame(self._source_host, bg=theme.TRACK)
+        track.pack(side="left")
         available = set(self.shell.available_voice_sources())
         for name in ("遥控器", "内置麦克风", "外接麦克风"):
             if name not in available:
                 continue
-            pill = Pill(self._source_host, name, bg=theme.CARD, fg=theme.TEXT,
-                        border=theme.BORDER, font=(theme.FONT_FAMILY, -11),
-                        padx=7, pady=2,
-                        command=lambda n=name: self._select_source(n))
-            pill.pack(side="left", padx=(0, 4))
+            pill = RoundButton(
+                track, name,
+                command=lambda n=name: self._select_source(n),
+                bg=theme.TRACK, fg=theme.TEXT, border=theme.TRACK,
+                font=theme.FONT_SMALL, padx=9, pady=3, radius=6,
+            )
+            pill.pack(side="left", padx=1, pady=1)
             self._source_pills[name] = pill
         self._paint_sources()
 
@@ -132,12 +140,11 @@ class TrayPanel(tk.Toplevel):
         current = self.shell.voice_source
         for name, pill in self._source_pills.items():
             active = name == current
-            pill.configure(
-                bg=theme.ACCENT if active else theme.CARD,
-                fg=theme.ACCENT_TEXT if active else theme.TEXT,
-                highlightthickness=0 if active else 1,
-                highlightbackground=theme.BORDER,
-                highlightcolor=theme.BORDER,
+            pill.set_style(
+                bg=theme.CARD if active else theme.TRACK,
+                fg=theme.TEXT,
+                border=theme.BORDER_STRONG if active else theme.TRACK,
+                font=theme.FONT_SMALL_BOLD if active else theme.FONT_SMALL,
             )
 
     def _select_source(self, name: str) -> None:
@@ -152,24 +159,39 @@ class TrayPanel(tk.Toplevel):
     def render(self, snapshot: Snapshot, message: str = "") -> None:
         if not self.winfo_exists():
             return
-        level_color = {
-            "ok": theme.STATUS_OK,
-            "idle": theme.STATUS_IDLE,
-            "fail": theme.STATUS_FAIL,
-        }.get(snapshot.summary_level, theme.STATUS_IDLE)
         if message:
-            self.badge.configure(text=message[:10], bg=theme.ACCENT)
+            self.badge.set_text(message[:10])
+            self.badge.set_icon(None)
+            self.badge.set_style(bg=theme.ACCENT, fg=theme.ACCENT_TEXT,
+                                 border=theme.ACCENT)
         else:
-            self.badge.configure(text=snapshot.summary, bg=level_color)
+            bg, fg, border = badge_colors(snapshot.summary_level)
+            self.badge.set_text(snapshot.summary)
+            self.badge.set_icon("check" if snapshot.summary_level == "ok" else None)
+            self.badge.set_style(bg=bg, fg=fg, border=border)
+        grace = time.time() < getattr(self.shell, "_doubao_grace_until", 0.0)
         for lamp in snapshot.lamps:
             pair = self._lamps.get(lamp.key)
             if pair is None:
                 continue
             dot, state = pair
-            dot.configure(fg=lamp_color(lamp.level))
-            state.configure(text=lamp.text)
+            if lamp.key == "doubao" and grace and lamp.level == "fail":
+                dot.set_color(theme.STATUS_IDLE)
+                state.configure(text="重挂中")
+            else:
+                dot.set_color(lamp_color(lamp.level))
+                state.configure(text=lamp.text)
         self.device_name.configure(text=self._short_device(snapshot.device_name))
-        self._draw_battery(snapshot.battery)
+        bt_lamp = next((lamp for lamp in snapshot.lamps if lamp.key == "bluetooth"), None)
+        connected = (
+            snapshot.service_running
+            and snapshot.status_known
+            and not snapshot.stale
+            and bool(snapshot.device_name)
+            and bt_lamp is not None
+            and bt_lamp.level == "ok"
+        )
+        self._draw_battery(snapshot.battery, connected=connected)
         self._paint_sources()
 
     @staticmethod
@@ -183,16 +205,16 @@ class TrayPanel(tk.Toplevel):
             text = text[:14] + "…"
         return text
 
-    def _draw_battery(self, level: Optional[int]) -> None:
+    def _draw_battery(self, level: Optional[int], *, connected: bool = False) -> None:
         self.battery_bar.delete("all")
-        width = 32
-        draw_round_rect(self.battery_bar, 0, 1, width, 5, 2,
+        width = 40
+        draw_round_rect(self.battery_bar, 0, 1, width, 6, 2.5,
                         fill=theme.DIVIDER, outline=theme.DIVIDER)
         if level is None:
-            self.battery_text.configure(text="电量未知")
+            self.battery_text.configure(text="已连接" if connected else "未连接")
             return
         filled = max(2.0, (width - 2) * max(0, min(100, level)) / 100)
-        draw_round_rect(self.battery_bar, 1, 2, 1 + filled, 4, 1,
+        draw_round_rect(self.battery_bar, 1, 2, 1 + filled, 5, 1.5,
                         fill=theme.STATUS_OK, outline=theme.STATUS_OK)
         self.battery_text.configure(text=f"{level}%")
 
@@ -210,8 +232,8 @@ class TrayPanel(tk.Toplevel):
         self.render(self.shell.snapshot, self.shell.message_text())
         self.deiconify()
         self.update_idletasks()
-        width = min(360, max(PANEL_WIDTH, self.winfo_reqwidth()))
-        height = max(180, self.winfo_reqheight())
+        width = min(340, max(PANEL_WIDTH, self.winfo_reqwidth()))
+        height = max(220, self.winfo_reqheight())
         left, top, right, bottom = win32.work_area(self)
         if anchor and int(anchor[0]) > 0 and int(anchor[1]) > 0:
             ax, ay = int(anchor[0]), int(anchor[1])

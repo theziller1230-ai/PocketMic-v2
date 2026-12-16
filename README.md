@@ -1,13 +1,16 @@
-# PocketMic V2.1
+# PocketMic V2.2
 
 把一只 **谷歌 Chromecast 蓝牙语音遥控器** 变成 Windows 语音输入外设：
 按住遥控器语音键说话，松开后文字经豆包输入法上屏；其余按键映射为快捷键、方向键或鼠标滚轮。
 
-当前版本：**2.1.4**，仅支持 Windows 10/11 x64。电量每 15 分钟刷新一次。更新记录见 [docs/更新记录.md](docs/更新记录.md)。
+当前版本：**2.2.2**，仅支持 Windows 10/11 x64。电量每 15 分钟刷新一次。更新记录见 [docs/更新记录.md](docs/更新记录.md)。
 
-- **托盘小窗（V2.1 新增）**：左键点托盘图标弹出约 320px 宽的紧凑长条：
-  电量、2×2 四灯、语音来源切换；点其他窗口/再点托盘即收起。日常不打开主窗口也够用。
-- **主窗口**：纯 tkinter，740×604，左侧导航 + 状态卡 + 按键映射；按需创建，不打开就不构造。
+- **界面（V2.2 重构）**：Apple 极简平面风格——浅灰底、白卡、1px 细边、单一 Apple 蓝强调色；去掉阴影、渐变、毛玻璃和动画。
+- **V2.2.1 小功能**：主窗口底部新增「开机自启」开关（复用 `startup_windows`，后台启动）、「复制诊断」、托盘悬停显示状态/电量、电量 ≤20% 提醒一次；并记住主窗口位置和上次页面。测试语音按钮去掉麦克风小图标，只保留文字。
+- **应用图标**：深墨底白羽 squircle（与界面墨色 `#1D1D1F` 一致）；窗口标题栏、窗口/任务栏和右下角托盘统一使用同款深墨底白羽图标。图标可用 `build\make_icon.py --style ink|white|blue` 重新生成。
+- **托盘小窗**：左键点托盘图标弹出 320×220 紧凑面板：
+  电量、2×2 四灯、语音来源切换、测试语音；点其他窗口/再点托盘即收起。日常不打开主窗口也够用。
+- **主窗口**：纯 tkinter，720×560，左侧图标导航 + 状态卡 + 按键映射；按需创建，不打开就不构造。
 - 架构：桌面进程内运行桥接（in-process bridge），另派生 `--chromecast-worker` 子进程做 BLE/ETW/Frida 接收。
 - 数据目录沿用旧名 `%LOCALAPPDATA%\RemoteMic\RC003\`，以保留升级前的配置和日志；这是兼容路径，不代表仍支持小米 RC003。
 
@@ -52,11 +55,11 @@ Release 里的 zip **已经包含可执行文件和全部运行库，不需要 P
 - 关窗口 = 隐藏到托盘；托盘右键「退出程序」才真正退出。
 - zip 根目录有 `使用说明.txt`，就是上面这些步骤的精简版。
 
-### 3. 托盘小窗（V2.1）
+### 3. 托盘小窗（V2.2）
 
-- **左键单击托盘羽毛**：弹出约 320px 宽的紧凑小窗（约 220px 高），显示电量、2×2 四灯和语音来源。
+- **左键单击托盘羽毛**：弹出 320×220 的紧凑小窗，显示电量、2×2 四灯、语音来源、测试语音。
 - **右键托盘**：菜单里「打开主窗口」进入完整设置；「退出」退出程序。
-- 小窗里点语音来源即可切换；点其他窗口、再点一次托盘或按 Esc 会收起。
+- 小窗里点语音来源即可切换，点「测试语音」检查通道；点其他窗口、再点一次托盘或按 Esc 会收起。
 - 小窗位置跟随托盘图标：默认在图标正上方，空间不足时自动落到下方并收进工作区。
 - 小窗宽度按内容自适应，最大 340px；不打开主窗口时，主窗口对象不会构造。
 
@@ -94,6 +97,9 @@ Release 里的 zip **已经包含可执行文件和全部运行库，不需要 P
 cd /d <你的仓库目录>
 .venv\Scripts\python.exe -m pip install -r requirements-build.txt
 
+:: 可选：换应用图标配色（默认 ink 深墨底白羽；换完重新构建 exe 即可）
+.venv\Scripts\python.exe build\make_icon.py --style ink
+
 :: 先退出正在运行的 PocketMic（需要管理员）
 powershell -NoProfile -Command "Start-Process powershell -ArgumentList '-NoProfile','-Command','Stop-Process -Name PocketMic -Force' -Verb RunAs -WindowStyle Hidden -Wait"
 
@@ -107,7 +113,8 @@ powershell -NoProfile -Command "Start-Process -FilePath '.\dist\PocketMic\Pocket
 构建前可先跑无窗口烟测：
 
 ```bat
-.venv\Scripts\python.exe -m pm --dry-run
+cd src
+..\.venv\Scripts\python.exe -m pm --dry-run
 ```
 
 成功输出：`dry-run: all pm modules imported successfully`。
